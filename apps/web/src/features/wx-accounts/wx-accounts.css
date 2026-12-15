@@ -1,0 +1,595 @@
+.has-admin-session .login-header {
+  min-height: 80px;
+}
+
+.login-header-actions,
+.wx-logout > span {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.admin-login .wx-logout {
+  height: auto;
+  margin: 0;
+  padding: 0;
+  color: var(--text);
+}
+
+.admin-login .wx-logout > span {
+  gap: 9px;
+}
+
+.wx-admin-avatar {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wx-shell-message {
+  align-self: center;
+  padding: 8px 16px;
+  color: var(--error);
+}
+
+.wx-account-list {
+  width: min(calc(100% - 2 * var(--gutter)), 1632px);
+  margin-inline: auto;
+  flex: 1;
+  padding-block: 40px 30px;
+}
+
+.admin-login.has-admin-session .login-footer {
+  width: min(calc(100% - 2 * var(--gutter)), 1632px);
+  min-height: 0;
+  margin-inline: auto;
+  padding-inline: 0;
+}
+
+.wx-account-breadcrumb {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.wx-account-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 13px 22px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.wx-account-heading h1 {
+  font-size: clamp(27px, 2.2vw, 36px);
+}
+
+.wx-account-heading p {
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.admin-login .wx-primary {
+  --el-button-bg-color: var(--primary);
+  --el-button-border-color: var(--primary);
+  --el-button-text-color: var(--primary-ink);
+  --el-button-hover-bg-color: var(--primary);
+  --el-button-hover-border-color: var(--primary);
+  --el-button-hover-text-color: var(--primary-ink);
+  --el-button-active-bg-color: var(--primary);
+  --el-button-active-border-color: var(--accent);
+  --el-button-active-text-color: var(--primary-ink);
+
+  color: var(--primary-ink);
+  font-weight: 600;
+}
+
+.admin-login .wx-primary:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 2px #0002;
+}
+
+.wx-primary.add-account {
+  min-width: 158px;
+  height: 42px;
+}
+
+.add-account > span {
+  gap: 12px;
+}
+
+.wx-account-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 66px;
+  gap: 12px;
+}
+
+.wx-account-toolbar h2 {
+  font-size: 16px;
+}
+
+.wx-account-toolbar h2 span {
+  margin-left: 7px;
+}
+
+.wx-account-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 24px 18px;
+}
+
+.wx-account-card.el-card {
+  --el-card-padding: 0;
+  --el-card-border-radius: 9px;
+  --el-card-border-color: var(--line);
+  --el-card-bg-color: var(--surface);
+
+  min-width: 0;
+}
+
+.wx-account-card:hover,
+.wx-account-card:focus-within,
+.wx-account-card.is-highlighted {
+  --el-card-border-color: var(--accent);
+}
+
+.wx-account-card .wx-account-target {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 227px;
+  padding: 18px 12px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  text-align: center;
+  color: inherit;
+  text-decoration: none;
+}
+
+.wx-account-target:focus-visible {
+  outline-offset: -3px;
+}
+
+.wx-account-target .el-avatar {
+  --el-avatar-size: var(--wx-avatar-size, 74px);
+
+  margin-bottom: 6px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.wx-account-target .el-avatar[data-tone='mint'] {
+  background: #dff1e8;
+  color: #1b6b51;
+}
+.wx-account-target .el-avatar[data-tone='blue'] {
+  background: #e6eeff;
+  color: #285b9f;
+}
+.wx-account-target .el-avatar[data-tone='purple'] {
+  background: #eee8fa;
+  color: #604998;
+}
+.wx-account-target .el-avatar[data-tone='amber'] {
+  background: #faead9;
+  color: #825325;
+}
+.wx-account-target .el-avatar[data-tone='cyan'] {
+  background: #d8ebf3;
+  color: #235672;
+}
+.wx-account-target .el-avatar[data-tone='slate'] {
+  background: #e7ecf2;
+  color: #506177;
+}
+
+.wx-account-target strong,
+.wx-card-account-id {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wx-account-target strong {
+  font-size: 17px;
+}
+
+.wx-card-account-id {
+  color: var(--hint);
+  font-size: 13px;
+}
+
+.wx-account-target .el-tag {
+  margin-block: 3px 1px;
+}
+
+.wx-account-target .el-tag__content::before {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  vertical-align: 1px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+
+.wx-account-action {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wx-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: clamp(24px, 3vw, 54px);
+  color: var(--hint);
+  font-size: 13px;
+}
+
+.wx-empty-accounts {
+  display: grid;
+  min-height: min(499px, 52vh);
+  place-content: center;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.wx-empty-accounts :is(.el-empty__image, .el-empty__description) {
+  justify-self: center;
+}
+
+.wx-empty-accounts .el-empty__description p {
+  color: var(--text);
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.wx-empty-accounts .el-empty__bottom p {
+  margin-bottom: 15px;
+  color: var(--muted);
+}
+
+.wx-list-alert {
+  margin-bottom: 14px;
+}
+
+.wx-account-details.el-dialog,
+.wx-scan-dialog.el-dialog {
+  --el-dialog-bg-color: var(--surface);
+  --el-dialog-border-radius: 10px;
+  --el-dialog-padding-primary: 24px;
+
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  border: 1px solid var(--line);
+}
+
+.wx-account-details .el-dialog__title,
+.wx-scan-dialog .el-dialog__title {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.wx-details-list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px 18px;
+  margin: 0;
+  padding-block: 10px;
+}
+
+.wx-details-list dt {
+  color: var(--hint);
+}
+
+.wx-details-list dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.wx-logout-confirm {
+  padding-top: 12px;
+  color: var(--muted);
+}
+
+.wx-scan-dialog .wx-scan-description {
+  color: var(--muted);
+}
+
+.wx-scan-dialog .el-steps {
+  margin-block: 22px;
+}
+
+.wx-code-box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 174px;
+  height: 174px;
+  margin: 0 auto 18px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.wx-code-box.is-qr-ready {
+  background: #fff;
+}
+
+.wx-code-box .el-loading-mask {
+  border-radius: inherit;
+  background: var(--soft);
+}
+
+.wx-code-box .el-loading-spinner .el-loading-text {
+  color: var(--accent);
+}
+
+.wx-code-box img {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.wx-code-box img.is-qr-hidden {
+  visibility: hidden;
+}
+
+.wx-code-box.is-awaiting-approval img {
+  filter: blur(4px);
+  opacity: 0.24;
+}
+
+.wx-qr-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 5px;
+  background: rgb(255 255 255 / 80%);
+  color: #164431;
+  text-align: center;
+}
+
+.wx-qr-check {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 3px;
+  place-items: center;
+  border-radius: 50%;
+  background: #18754d;
+  color: #fff;
+}
+
+.wx-qr-overlay small {
+  font-size: 12px;
+}
+
+.wx-qr-placeholder,
+.wx-scan-status .wx-scan-poll {
+  color: var(--hint);
+  font-size: 12px;
+}
+
+.wx-scan-status .wx-scan-poll {
+  margin-top: 6px;
+}
+
+.wx-scan-poll.is-poll-hidden {
+  visibility: hidden;
+}
+
+.wx-scan-status + .el-alert {
+  margin-top: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wx-code-box .el-loading-spinner :is(.circular, .path) {
+    animation: none;
+  }
+}
+
+.wx-signed-in-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.wx-signed-in-profile .el-avatar {
+  flex-shrink: 0;
+}
+
+@media (min-width: 581px) and (max-height: 1000px) {
+  .has-admin-session .login-header {
+    min-height: 68px;
+  }
+
+  .wx-account-list {
+    --wx-avatar-size: 58px;
+
+    padding-block: 24px 18px;
+  }
+
+  .wx-account-heading {
+    padding-block: 9px 14px;
+  }
+
+  .wx-account-heading h1 {
+    font-size: 30px;
+    line-height: 1.25;
+  }
+
+  .wx-account-toolbar {
+    min-height: 54px;
+  }
+
+  .wx-account-grid {
+    row-gap: 14px;
+  }
+
+  .wx-account-card .wx-account-target {
+    min-height: 184px;
+    padding-block: 12px;
+  }
+
+  .wx-pagination {
+    margin-top: 20px;
+  }
+
+  .admin-login.has-admin-session .login-footer {
+    padding-block: 8px max(18px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 581px) and (max-height: 800px) {
+  .has-admin-session .login-header {
+    min-height: 60px;
+  }
+
+  .wx-account-list {
+    --wx-avatar-size: 44px;
+
+    padding-block: 17px 12px;
+  }
+
+  .wx-account-heading {
+    padding-block: 8px 10px;
+  }
+
+  .wx-account-toolbar {
+    min-height: 46px;
+  }
+
+  .wx-account-card .wx-account-target {
+    min-height: 160px;
+    gap: 3px;
+    padding-block: 9px;
+  }
+
+  .wx-account-target .el-avatar {
+    margin-bottom: 2px;
+  }
+
+  .wx-pagination {
+    margin-top: 14px;
+  }
+}
+
+@media (min-width: 581px) and (max-height: 690px) {
+  .wx-account-list {
+    --wx-avatar-size: 40px;
+
+    padding-block: 12px 8px;
+  }
+
+  .wx-account-toolbar {
+    min-height: 42px;
+  }
+
+  .wx-account-grid {
+    row-gap: 10px;
+  }
+
+  .wx-account-card .wx-account-target {
+    min-height: 150px;
+  }
+
+  .wx-pagination {
+    margin-top: 10px;
+  }
+
+  .admin-login.has-admin-session .login-footer {
+    padding-top: 4px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .wx-account-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .wx-account-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 580px) {
+  .has-admin-session .login-header {
+    min-height: 68px;
+  }
+
+  .wx-account-list {
+    --wx-avatar-size: 48px;
+
+    padding-block: 18px 14px;
+  }
+  .wx-account-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .wx-account-heading {
+    align-items: flex-start;
+    padding-block: 10px 16px;
+  }
+  .wx-primary.add-account {
+    min-width: 0;
+  }
+  .wx-admin-label {
+    display: none;
+  }
+  .login-header-actions {
+    gap: 8px;
+  }
+  .admin-login .wx-logout > span {
+    gap: 4px;
+  }
+  .wx-account-card .wx-account-target {
+    min-height: 174px;
+    padding-block: 12px;
+  }
+
+  .wx-pagination {
+    margin-top: 16px;
+  }
+
+  .admin-login.has-admin-session .login-footer {
+    padding-block: 8px max(18px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 360px) {
+  .wx-logout .wx-admin-avatar {
+    display: none;
+  }
+}

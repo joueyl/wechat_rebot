@@ -1,0 +1,41 @@
+{
+  "name": "wechat-bot",
+  "version": "0.0.1",
+  "private": true,
+  "packageManager": "pnpm@9.1.0",
+  "engines": {
+    "node": ">=24.16.0"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter @wechat-bot/api --filter @wechat-bot/web run dev",
+    "dev:api": "pnpm --filter @wechat-bot/api run dev",
+    "dev:web": "pnpm --filter @wechat-bot/web run dev",
+    "nest": "pnpm --filter @wechat-bot/api exec nest",
+    "build": "pnpm --filter @wechat-bot/web run build && pnpm --filter @wechat-bot/api run build",
+    "start": "pnpm --filter @wechat-bot/api run start",
+    "start:dev": "pnpm run dev",
+    "start:prod": "pnpm --filter @wechat-bot/api run start:prod",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "pnpm --filter @wechat-bot/api run test",
+    "test:e2e": "pnpm --filter @wechat-bot/api run test:e2e",
+    "test:wx": "pnpm --filter @wechat-bot/wx run test",
+    "test:cov": "pnpm --filter @wechat-bot/api run test:cov",
+    "wx": "wx"
+  },
+  "dependencies": {
+    "@agent-wechat/cli": "4.7.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.0.1",
+    "eslint-plugin-prettier": "^5.2.2",
+    "eslint-plugin-vue": "^10.13.0",
+    "globals": "^17.0.0",
+    "prettier": "^3.4.2",
+    "typescript": "~5.9.0",
+    "typescript-eslint": "^8.20.0",
+    "vue-eslint-parser": "^10.5.1"
+  }
+}

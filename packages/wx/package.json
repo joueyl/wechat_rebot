@@ -1,0 +1,24 @@
+{
+  "name": "@wechat-bot/wx",
+  "version": "0.0.1",
+  "private": true,
+  "exports": {
+    ".": {
+      "types": "./index.d.cts",
+      "default": "./index.cjs"
+    }
+  },
+  "scripts": {
+    "generate": "openapi-typescript openapi/openapi.json --default-non-nullable=false --output generated/schema.d.cts && node scripts/generate-operations.cjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@agent-wechat/cli": "4.7.1",
+    "@types/ws": "8.18.2",
+    "eventsource-parser": "4.1.3",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0"
+  }
+}

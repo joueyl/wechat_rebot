@@ -1,0 +1,1115 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "微信机器人 · Nest 后端 API",
+    "version": "0.0.1",
+    "description": "本文件描述当前仓库的 Nest HTTP 路由，不包含内部 wx daemon 的 166 个接口。开发模式 Vite 代理 /api；生产模式 Nest 同时提供 /ui。微信登录路由仅限本机，写操作要求 Origin 与访问地址同源。浏览器和 Apifox 不应配置或发送 WX_API_TOKEN，该令牌由 Nest 在服务端使用。"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "本机 Nest 后端；改过 PORT 时请同步调整地址。"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Nest 后端 / 系统"
+    },
+    {
+      "name": "Nest 后端 / 管理员认证"
+    },
+    {
+      "name": "Nest 后端 / 微信扫码登录"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getNestGreeting",
+        "summary": "访问 Nest 根路径",
+        "description": "始终由原有 AppController 返回文本。",
+        "tags": ["Nest 后端 / 系统"],
+        "responses": {
+          "200": {
+            "description": "Nest 示例响应。",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Hello World!"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "getNestHealth",
+        "summary": "检查 Nest 服务健康状态",
+        "description": "只检查 Nest 是否可访问，不检查 wx 是否启动或微信是否登录。",
+        "tags": ["Nest 后端 / 系统"],
+        "responses": {
+          "200": {
+            "description": "Nest 可访问。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NestHealth"
+                },
+                "example": {
+                  "status": "ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/login": {
+      "post": {
+        "operationId": "loginAdministrator",
+        "summary": "管理员登录",
+        "description": "仅限本机。固定账号 admin；密码取自 Nest 的 ADMIN_PASSWORD 环境变量，不提供默认值。",
+        "tags": ["Nest 后端 / 管理员认证"],
+        "parameters": [{ "$ref": "#/components/parameters/LocalOrigin" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["username", "password"],
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "example": "admin"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 1,
+                    "maxLength": 1024,
+                    "writeOnly": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "登录成功。",
+            "headers": {
+              "Set-Cookie": {
+                "description": "写入 HttpOnly、SameSite=Strict 的 wx_admin_session Cookie。",
+                "schema": { "type": "string" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminSession" }
+              }
+            }
+          },
+          "400": { "description": "凭据格式不正确。" },
+          "401": { "description": "账号或密码错误。" },
+          "403": { "description": "非本机或不同源请求。" },
+          "415": { "description": "需要 application/json 请求。" },
+          "429": {
+            "description": "尝试过多，稍后再试。",
+            "headers": {
+              "Retry-After": {
+                "description": "可重试前的等待秒数。",
+                "schema": { "type": "integer" }
+              }
+            }
+          },
+          "503": { "description": "管理员登录未配置。" }
+        }
+      }
+    },
+    "/api/admin/session": {
+      "get": {
+        "operationId": "getAdministratorSession",
+        "summary": "查看管理员登录状态",
+        "tags": ["Nest 后端 / 管理员认证"],
+        "security": [{ "adminSession": [] }],
+        "responses": {
+          "200": {
+            "description": "会话有效。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminSession" }
+              }
+            }
+          },
+          "401": { "description": "会话不存在或已过期。" },
+          "403": { "description": "非本机或不受信任的来源。" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAdministratorSession",
+        "summary": "退出管理员登录",
+        "tags": ["Nest 后端 / 管理员认证"],
+        "parameters": [{ "$ref": "#/components/parameters/LocalOrigin" }],
+        "responses": {
+          "204": { "description": "清除会话 Cookie；不存在会话时也返回成功。" },
+          "403": { "description": "非本机或不同源请求。" }
+        }
+      }
+    },
+    "/api/admin/workbench/{accountId}": {
+      "parameters": [{ "$ref": "#/components/parameters/WxAccountId" }],
+      "get": {
+        "operationId": "getWxWorkspace",
+        "summary": "读取账号备注和待办",
+        "security": [{ "adminSession": [] }],
+        "responses": {
+          "200": {
+            "description": "账号工作台数据。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["note", "tasks"],
+                  "properties": {
+                    "note": { "type": "string" },
+                    "tasks": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/WorkspaceTask" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "管理员会话无效。" },
+          "404": { "description": "未找到该账号。" }
+        }
+      },
+      "delete": {
+        "operationId": "removeWxWorkspaceAccount",
+        "summary": "移除已退出微信的账号并清除工作台数据",
+        "security": [{ "adminSession": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/LocalOrigin" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["confirmAccountId"],
+                "properties": { "confirmAccountId": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "账号已移除，微信本地文件保留。" },
+          "400": { "description": "账号确认 ID 不匹配。" },
+          "401": { "description": "管理员会话无效。" },
+          "409": { "description": "账号尚未退出微信。" }
+        }
+      }
+    },
+    "/api/admin/workbench/{accountId}/note": {
+      "parameters": [{ "$ref": "#/components/parameters/WxAccountId" }],
+      "patch": {
+        "operationId": "updateWxWorkspaceNote",
+        "summary": "保存账号备注",
+        "security": [{ "adminSession": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/LocalOrigin" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["note"],
+                "properties": { "note": { "type": "string", "maxLength": 500 } }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "返回保存后的备注。" } }
+      }
+    },
+    "/api/admin/workbench/{accountId}/tasks": {
+      "parameters": [{ "$ref": "#/components/parameters/WxAccountId" }],
+      "post": {
+        "operationId": "createWxWorkspaceTask",
+        "summary": "添加账号待办",
+        "security": [{ "adminSession": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/LocalOrigin" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title"],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已创建待办。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkspaceTask" }
+              }
+            }
+          },
+          "409": { "description": "已达到账号待办数量上限。" }
+        }
+      }
+    },
+    "/api/admin/workbench/{accountId}/tasks/{taskId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/WxAccountId" },
+        {
+          "name": "taskId",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        }
+      ],
+      "patch": {
+        "operationId": "updateWxWorkspaceTask",
+        "summary": "更新待办完成状态",
+        "security": [{ "adminSession": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/LocalOrigin" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["completed"],
+                "properties": { "completed": { "type": "boolean" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "待办状态已更新。" },
+          "404": { "description": "当前账号无此待办。" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteWxWorkspaceTask",
+        "summary": "删除账号待办",
+        "security": [{ "adminSession": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/LocalOrigin" }],
+        "responses": {
+          "204": { "description": "待办已删除。" },
+          "404": { "description": "当前账号无此待办。" }
+        }
+      }
+    },
+    "/api/admin/workbench/{accountId}/analytics": {
+      "parameters": [{ "$ref": "#/components/parameters/WxAccountId" }],
+      "get": {
+        "operationId": "getWxWorkspaceAnalytics",
+        "summary": "聚合当前账号已保存的本地消息",
+        "security": [{ "adminSession": [] }],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": { "type": "integer", "enum": [7, 30], "default": 7 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "返回按北京时间汇总的接收、发送和活跃会话计数以及每日趋势。partial 为 true 时表示覆盖不完整。"
+          },
+          "401": { "description": "管理员会话无效。" },
+          "502": { "description": "无法获取本地微信消息数据。" }
+        }
+      }
+    },
+    "/ui": {
+      "get": {
+        "operationId": "renderNestWebUi",
+        "summary": "打开生产 Web UI",
+        "description": "仅生产模式注册；返回 EJS 渲染的 HTML，Vue 由浏览器运行。",
+        "tags": ["Nest 后端 / 系统"],
+        "responses": {
+          "200": {
+            "description": "EJS 页面。",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/wx/accounts": {
+      "get": {
+        "operationId": "listWxAccountsForWebUi",
+        "summary": "列出 wx 账号",
+        "description": "需要后台令牌的 read 权限。仅返回页面所需字段，不返回 wx 内部路径或凭据。",
+        "tags": ["Nest 后端 / 微信扫码登录"],
+        "responses": {
+          "200": {
+            "description": "账号列表。",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WxAccountList"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "account-example",
+                      "alias": "my-wechat",
+                      "authenticated": false,
+                      "connection": "disconnected"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "502": {
+            "$ref": "#/components/responses/WxUnavailable"
+          },
+          "503": {
+            "$ref": "#/components/responses/WxTokenUnavailable"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/WxClientError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createWxAccountForWebUi",
+        "summary": "创建 wx 本地账号",
+        "description": "需要覆盖全部账号的后台 admin 权限。创建本地记录，不会向微信发起登录。可传 {} 让 wx 分配账号 ID。别名可选，只允许 1–64 个英文字母、数字、下划线或短横线。",
+        "tags": ["Nest 后端 / 微信扫码登录"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LocalOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWxAccount"
+              },
+              "example": {
+                "alias": "my-wechat"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "账号已创建。",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WxAccountCreated"
+                },
+                "example": {
+                  "id": "account-example",
+                  "alias": "my-wechat"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "502": {
+            "$ref": "#/components/responses/WxUnavailable"
+          },
+          "503": {
+            "$ref": "#/components/responses/WxTokenUnavailable"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/WxClientError"
+          }
+        }
+      }
+    },
+    "/api/wx/accounts/{accountId}/avatar": {
+      "parameters": [{ "$ref": "#/components/parameters/WxAccountId" }],
+      "get": {
+        "operationId": "getWxAccountAvatarForWebUi",
+        "summary": "读取已登录账号本人的缓存头像",
+        "tags": ["Nest 后端 / 微信扫码登录"],
+        "responses": {
+          "200": {
+            "description": "头像图片。",
+            "content": {
+              "image/png": {
+                "schema": { "type": "string", "format": "binary" }
+              },
+              "image/jpeg": {
+                "schema": { "type": "string", "format": "binary" }
+              },
+              "image/webp": {
+                "schema": { "type": "string", "format": "binary" }
+              },
+              "image/gif": {
+                "schema": { "type": "string", "format": "binary" }
+              }
+            }
+          },
+          "403": { "description": "请求不被允许。" },
+          "404": { "description": "账号未登录或头像尚无缓存。" }
+        }
+      }
+    },
+    "/api/wx/accounts/{accountId}/avatar/refresh": {
+      "parameters": [{ "$ref": "#/components/parameters/WxAccountId" }],
+      "post": {
+        "operationId": "refreshWxAccountAvatarForWebUi",
+        "summary": "请求刷新账号本人头像",
+        "tags": ["Nest 后端 / 微信扫码登录"],
+        "parameters": [{ "$ref": "#/components/parameters/LocalOrigin" }],
+        "responses": {
+          "202": { "description": "刷新已受理或相同头像刚请求过刷新。" },
+          "403": { "description": "请求不被允许。" },
+          "404": { "description": "账号未登录或没有可用的账号身份。" }
+        }
+      }
+    },
+    "/api/wx/accounts/{accountId}/logout": {
+      "parameters": [{ "$ref": "#/components/parameters/WxAccountId" }],
+      "post": {
+        "operationId": "startWxLogoutForWebUi",
+        "summary": "退出指定微信账号",
+        "description": "退出微信，不移除本地账号，也不退出管理员会话。通过返回的操作 ID 查询实际结果。",
+        "tags": ["Nest 后端 / 微信扫码登录"],
+        "parameters": [
+          { "$ref": "#/components/parameters/LocalOrigin" },
+          { "$ref": "#/components/parameters/WxLoginIdempotencyKey" }
+        ],
+        "responses": {
+          "202": {
+            "description": "退出已受理。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WxLoginOperation" }
+              }
+            }
+          },
+          "403": { "description": "请求不被允许。" },
+          "404": { "description": "找不到账号。" }
+        }
+      }
+    },
+    "/api/wx/accounts/{accountId}/logout/{operationId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/WxAccountId" },
+        {
+          "name": "operationId",
+          "in": "path",
+          "required": true,
+          "description": "退出微信请求返回的操作 ID。",
+          "schema": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      ],
+      "get": {
+        "operationId": "getWxLogoutForWebUi",
+        "summary": "查询微信账号退出状态",
+        "tags": ["Nest 后端 / 微信扫码登录"],
+        "responses": {
+          "200": {
+            "description": "当前退出状态，succeeded 表示退出成功。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WxLoginOperation" }
+              }
+            }
+          },
+          "403": { "description": "请求不被允许。" },
+          "404": { "description": "找不到该退出操作。" }
+        }
+      }
+    },
+    "/api/wx/accounts/{accountId}/login": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/WxAccountId"
+        }
+      ],
+      "post": {
+        "operationId": "startWxQrLoginForWebUi",
+        "summary": "发起扫码登录",
+        "description": "需要后台令牌对账号有 login 权限。后端固定使用扫码策略。202 表示操作已受理，不代表已登录。用响应的 id 查询状态；重试同一次发起请求时复用同一个 Idempotency-Key。",
+        "tags": ["Nest 后端 / 微信扫码登录"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LocalOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/WxLoginIdempotencyKey"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "扫码登录已开始。",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WxLoginOperation"
+                },
+                "example": {
+                  "id": "login-example",
+                  "accountId": "account-example",
+                  "state": "awaiting_scan",
+                  "createdAt": "2026-01-01T00:00:00Z",
+                  "updatedAt": "2026-01-01T00:00:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "502": {
+            "$ref": "#/components/responses/WxUnavailable"
+          },
+          "503": {
+            "$ref": "#/components/responses/WxTokenUnavailable"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/WxClientError"
+          }
+        }
+      }
+    },
+    "/api/wx/accounts/{accountId}/login/{operationId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/WxAccountId"
+        },
+        {
+          "$ref": "#/components/parameters/WxLoginOperationId"
+        }
+      ],
+      "get": {
+        "operationId": "getWxQrLoginForWebUi",
+        "summary": "查询扫码登录状态",
+        "description": "复用发起登录返回的操作 ID。awaiting_scan 时获取二维码，awaiting_approval 时等待手机确认，succeeded 后停止轮询。",
+        "tags": ["Nest 后端 / 微信扫码登录"],
+        "responses": {
+          "200": {
+            "description": "当前操作状态。",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WxLoginOperation"
+                },
+                "example": {
+                  "id": "login-example",
+                  "accountId": "account-example",
+                  "state": "awaiting_scan",
+                  "createdAt": "2026-01-01T00:00:00Z",
+                  "updatedAt": "2026-01-01T00:00:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "502": {
+            "$ref": "#/components/responses/WxUnavailable"
+          },
+          "503": {
+            "$ref": "#/components/responses/WxTokenUnavailable"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/WxClientError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "cancelWxQrLoginForWebUi",
+        "summary": "取消本次扫码登录",
+        "description": "只取消指定登录操作，不退出已登录的微信账号。",
+        "tags": ["Nest 后端 / 微信扫码登录"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LocalOrigin"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "返回更新后的操作状态。",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WxLoginOperation"
+                },
+                "example": {
+                  "id": "login-example",
+                  "accountId": "account-example",
+                  "state": "cancelled",
+                  "createdAt": "2026-01-01T00:00:00Z",
+                  "updatedAt": "2026-01-01T00:00:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "502": {
+            "$ref": "#/components/responses/WxUnavailable"
+          },
+          "503": {
+            "$ref": "#/components/responses/WxTokenUnavailable"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/WxClientError"
+          }
+        }
+      }
+    },
+    "/api/wx/accounts/{accountId}/login/{operationId}/qr": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/WxAccountId"
+        },
+        {
+          "$ref": "#/components/parameters/WxLoginOperationId"
+        }
+      ],
+      "get": {
+        "operationId": "getWxQrPngForWebUi",
+        "summary": "获取当前登录二维码",
+        "description": "建议在 awaiting_scan 时调用。响应是 PNG 字节流，不是 JSON 或 Base64。二维码不可缓存。",
+        "tags": ["Nest 后端 / 微信扫码登录"],
+        "responses": {
+          "200": {
+            "description": "二维码 PNG。",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "502": {
+            "$ref": "#/components/responses/WxUnavailable"
+          },
+          "503": {
+            "$ref": "#/components/responses/WxTokenUnavailable"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/WxClientError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "adminSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "wx_admin_session"
+      }
+    },
+    "parameters": {
+      "WxAccountId": {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "description": "填写创建账号或列出账号接口返回的真实 id，不是微信号；account-example 只是占位示例。",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "example": "account-example"
+      },
+      "WxLoginOperationId": {
+        "name": "operationId",
+        "in": "path",
+        "required": true,
+        "description": "发起扫码登录返回的 id。只接受登录操作。",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "example": "login-example"
+      },
+      "LocalOrigin": {
+        "name": "Origin",
+        "in": "header",
+        "required": true,
+        "description": "必须与访问地址同源。如在 Apifox 调用 http://localhost:3000，请设置 Origin: http://localhost:3000；端口或主机名改动时同步修改。浏览器同源请求会自动设置。",
+        "schema": {
+          "type": "string"
+        },
+        "example": "http://localhost:3000"
+      },
+      "WxLoginIdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "同一次用户操作的重试使用相同键。只接受 1–200 个无空格可打印 ASCII 字符。",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "example": "wx-login-click-example"
+      }
+    },
+    "headers": {
+      "NoStore": {
+        "description": "禁止缓存登录数据。",
+        "schema": {
+          "type": "string",
+          "example": "no-store"
+        }
+      }
+    },
+    "schemas": {
+      "WorkspaceTask": {
+        "type": "object",
+        "required": ["id", "title", "completed", "createdAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "completed": { "type": "boolean" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "AdminSession": {
+        "type": "object",
+        "required": ["username"],
+        "properties": {
+          "username": { "type": "string", "example": "admin" }
+        }
+      },
+      "NestHealth": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["ok"]
+          }
+        }
+      },
+      "WxAccount": {
+        "type": "object",
+        "required": [
+          "id",
+          "alias",
+          "authenticated",
+          "connection",
+          "nickname",
+          "wechatId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "alias": {
+            "type": "string",
+            "nullable": true
+          },
+          "authenticated": {
+            "type": "boolean"
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true,
+            "description": "已登录账号本人的微信昵称；不可用时返回 null。"
+          },
+          "wechatId": {
+            "type": "string",
+            "nullable": true,
+            "description": "优先返回自定义微信号，未设置时返回微信用户名。"
+          },
+          "connection": {
+            "type": "string",
+            "nullable": true,
+            "description": "wx daemon 返回的连接状态；不是扫码操作状态。"
+          }
+        }
+      },
+      "WxAccountList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WxAccount"
+            }
+          }
+        }
+      },
+      "CreateWxAccount": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "alias": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "可省略；只允许英文字母、数字、下划线和短横线。"
+          }
+        }
+      },
+      "WxAccountCreated": {
+        "type": "object",
+        "required": ["id", "alias"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "alias": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "WxLoginOperation": {
+        "type": "object",
+        "required": ["id", "accountId", "state", "createdAt", "updatedAt"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "登录操作 ID。"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "description": "常见值：queued、running、awaiting_scan、awaiting_approval、succeeded、failed、cancelled、expired。由 wx daemon 返回。"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "NestHttpError": {
+        "type": "object",
+        "required": ["statusCode", "message"],
+        "properties": {
+          "statusCode": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "WxGatewayError": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "可供业务判断的错误码。"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "参数无效，或 wx 拒绝该请求。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NestHttpError"
+                },
+                {
+                  "$ref": "#/components/schemas/WxGatewayError"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "本机或同源检查未通过，或后台令牌权限不足。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NestHttpError"
+                },
+                {
+                  "$ref": "#/components/schemas/WxGatewayError"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "路由、账号、登录操作或所请求的资源不存在。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NestHttpError"
+                },
+                {
+                  "$ref": "#/components/schemas/WxGatewayError"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "WxClientError": {
+        "description": "其他由 wx 返回并转发的 4xx 请求错误。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WxGatewayError"
+            }
+          }
+        }
+      },
+      "WxUnavailable": {
+        "description": "wx 未能完成请求，或返回了不符合预期的数据。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NestHttpError"
+                },
+                {
+                  "$ref": "#/components/schemas/WxGatewayError"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "WxTokenUnavailable": {
+        "description": "自管 wx 尚未就绪，或外部 wx 的后台令牌未配置、无效。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WxGatewayError"
+            },
+            "example": {
+              "code": "wx_token_not_configured",
+              "message": "Configure WX_API_TOKEN on the backend."
+            }
+          }
+        }
+      }
+    }
+  }
+}

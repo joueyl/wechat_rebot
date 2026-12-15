@@ -1,0 +1,1859 @@
+{
+  "system": {
+    "health": {
+      "method": "GET",
+      "path": "/health",
+      "mode": "json",
+      "authenticated": false,
+      "scopes": [],
+      "accept": "application/json"
+    },
+    "shutdownDaemon": {
+      "method": "POST",
+      "path": "/v1/daemon/shutdown",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "owner"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "getStatus": {
+      "method": "GET",
+      "path": "/v1/status",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    }
+  },
+  "accounts": {
+    "listAccounts": {
+      "method": "GET",
+      "path": "/v1/accounts",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "createAccount": {
+      "method": "POST",
+      "path": "/v1/accounts",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "removeAccount": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "getAccount": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "updateAccount": {
+      "method": "PATCH",
+      "path": "/v1/accounts/{a}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "cancelAccountOperation": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/account-operations/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [],
+      "accept": "application/json"
+    },
+    "getAccountOperation": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/account-operations/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [],
+      "accept": "application/json"
+    },
+    "getCapabilities": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/capabilities",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "cancelOperation": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/operations/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [],
+      "accept": "application/json"
+    },
+    "getOperation": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/operations/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [],
+      "accept": "application/json"
+    },
+    "recoverProjection": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/projection/recover",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json"
+    },
+    "getAccountSchema": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/schema",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "getAccountSettings": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/settings",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "updateAccountSettings": {
+      "method": "PATCH",
+      "path": "/v1/accounts/{a}/settings",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "getAccountStorage": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/storage",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "sync": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/sync",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "login"
+      ],
+      "accept": "application/json"
+    },
+    "prepareOfficialProfile": {
+      "method": "POST",
+      "path": "/v1/profiles/official",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    }
+  },
+  "auth": {
+    "getAccountOperationQr": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/account-operations/{id}/qr",
+      "mode": "raw",
+      "authenticated": true,
+      "scopes": [
+        "login"
+      ],
+      "accept": "image/png"
+    },
+    "disconnectAuth": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/auth/disconnect",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "login"
+      ],
+      "accept": "application/json"
+    },
+    "login": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/auth/login",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "login"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": false
+      }
+    },
+    "logoutLocal": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/auth/logout-local",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "login"
+      ],
+      "accept": "application/json"
+    },
+    "connect": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/connect",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "login"
+      ],
+      "accept": "application/json"
+    },
+    "disconnect": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/disconnect",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "login"
+      ],
+      "accept": "application/json"
+    },
+    "forgetCredentials": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/forget-credentials",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "login"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "logout": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/logout",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "login"
+      ],
+      "accept": "application/json",
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "getOperationQr": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/operations/{id}/qr",
+      "mode": "raw",
+      "authenticated": true,
+      "scopes": [
+        "login"
+      ],
+      "accept": "image/png"
+    }
+  },
+  "contacts": {
+    "getAvatar": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/avatars/{id}",
+      "mode": "raw",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "image/*"
+    },
+    "refreshAvatar": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/avatars/{id}/refresh",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media",
+        "read"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": false
+    },
+    "contactLabels": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/contact-labels",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "createContactLabel": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/contact-labels",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "refreshContactLabels": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/contact-labels/refresh",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "deleteContactLabel": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/contact-labels/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json"
+    },
+    "renameContactLabel": {
+      "method": "PATCH",
+      "path": "/v1/accounts/{a}/contact-labels/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "contactMutationByKey": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/contact-mutations/by-idempotency-key",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json"
+    },
+    "contactRequests": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/contact-requests",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "sendContactRequest": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/contact-requests",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "deleteContactRequest": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/contact-requests/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "contactRequest": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/contact-requests/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "acceptContactRequest": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/contact-requests/{id}/accept",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "syncContacts": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/contact-sync",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "listContacts": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/contacts",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "lookupContacts": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/contacts/lookup",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "removeContact": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/contacts/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json"
+    },
+    "getContact": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/contacts/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "updateContact": {
+      "method": "PATCH",
+      "path": "/v1/accounts/{a}/contacts/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "refreshContact": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/contacts/{id}/refresh",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "searchContacts": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/search/contacts",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    }
+  },
+  "calls": {
+    "getCurrentCall": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/calls/current",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "calls"
+      ],
+      "accept": "application/json"
+    },
+    "openCallControlSocket": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/calls/socket",
+      "mode": "websocket",
+      "authenticated": true,
+      "scopes": [
+        "calls"
+      ]
+    },
+    "createCallSocketTicket": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/calls/tickets",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "calls"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "openCallMediaSocket": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/calls/{call}/media",
+      "mode": "websocket",
+      "authenticated": true,
+      "scopes": [
+        "calls"
+      ]
+    }
+  },
+  "events": {
+    "acknowledgeEvents": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/consumers/{consumer}/ack",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "listEvents": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/events",
+      "mode": "json-or-sse",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json, text/event-stream"
+    },
+    "streamEvents": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/events/stream",
+      "mode": "sse",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "text/event-stream"
+    }
+  },
+  "stickers": {
+    "listCustomStickers": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/custom-stickers",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json"
+    },
+    "addCustomSticker": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/custom-stickers",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "removeCustomSticker": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/custom-stickers/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json",
+      "headers": {
+        "Idempotency-Key": true,
+        "If-Match": true
+      }
+    },
+    "getCustomSticker": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/custom-stickers/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json"
+    },
+    "moveCustomSticker": {
+      "method": "PATCH",
+      "path": "/v1/accounts/{a}/custom-stickers/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true,
+        "If-Match": true
+      }
+    },
+    "stickerCollections": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/sticker-collections",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json"
+    },
+    "downloadSticker": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/sticker-downloads",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "stickerPacks": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/sticker-packs",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json"
+    },
+    "stickerPack": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/sticker-packs/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json"
+    },
+    "removeStickerPack": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/sticker-packs/{id}/membership",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json",
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "addStickerPack": {
+      "method": "PUT",
+      "path": "/v1/accounts/{a}/sticker-packs/{id}/membership",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "stickerPackItems": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/sticker-packs/{id}/stickers",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json"
+    },
+    "stickerPackItem": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/sticker-packs/{id}/stickers/{stickerId}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json"
+    },
+    "createStickerPreparation": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/sticker-preparations",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "getStickerPreparation": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/sticker-preparations/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json"
+    },
+    "syncStickers": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/sticker-syncs",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    }
+  },
+  "messages": {
+    "createMessageDownload": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/downloads",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "previewMessageDownload": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/downloads/preview",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "cancelMessageDownload": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/downloads/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "getMessageDownload": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/downloads/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "getMessageDownloadContent": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/downloads/{id}/content",
+      "mode": "raw",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/octet-stream"
+    },
+    "forwardMessages": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/forwards",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read",
+        "send"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "forwardByKey": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/forwards/by-idempotency-key",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read",
+        "send"
+      ],
+      "accept": "application/json"
+    },
+    "searchMessages": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/messages",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "getMessage": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/messages/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "getMessageArticle": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/messages/{id}/article",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "recallMessage": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/messages/{id}/recall",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "getRedPacket": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/messages/{id}/red-packet",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "openRedPacket": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/messages/{id}/red-packet/open",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json"
+    },
+    "acceptTransfer": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/messages/{id}/transfer/accept",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json"
+    },
+    "refuseTransfer": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/messages/{id}/transfer/refuse",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json"
+    },
+    "createSend": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/sends",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "getSendByKey": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/sends/by-idempotency-key",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json"
+    },
+    "getSend": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/sends/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json"
+    },
+    "cancelSend": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/sends/{id}/cancel",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json"
+    },
+    "listThreadMessages": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/threads/{thread}/messages",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "pendingTransfers": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/transfers",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    }
+  },
+  "favorites": {
+    "favoriteTags": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/favorite-tags",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "deleteFavoriteTag": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/favorite-tags/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json"
+    },
+    "renameFavoriteTag": {
+      "method": "PATCH",
+      "path": "/v1/accounts/{a}/favorite-tags/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "favorites": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/favorites",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "addFavorite": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/favorites",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "deleteFavorite": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/favorites/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json"
+    },
+    "favorite": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/favorites/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "updateFavoriteTags": {
+      "method": "PATCH",
+      "path": "/v1/accounts/{a}/favorites/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "getFavoriteArticle": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/favorites/{id}/article",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "getFavoriteChannelsMedia": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/favorites/{id}/channels/content",
+      "mode": "raw",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "image/* or video/mp4"
+    },
+    "listFavoriteItemMedia": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/favorites/{id}/items/{dataId}/media",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json"
+    },
+    "startFavoriteItemMediaTransfer": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/favorites/{id}/items/{dataId}/media-transfers",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "setFavoriteNote": {
+      "method": "PUT",
+      "path": "/v1/accounts/{a}/favorites/{id}/note",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    }
+  },
+  "groups": {
+    "syncGroups": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/group-sync",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "listGroups": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/groups",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "createGroup": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/groups",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "getGroup": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/groups/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "updateGroup": {
+      "method": "PATCH",
+      "path": "/v1/accounts/{a}/groups/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": false
+      }
+    },
+    "clearGroupAnnouncement": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/groups/{id}/announcement",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json"
+    },
+    "setGroupAnnouncement": {
+      "method": "PUT",
+      "path": "/v1/accounts/{a}/groups/{id}/announcement",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "leaveGroup": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/groups/{id}/leave",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "refreshGroupMembers": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/groups/{id}/members/refresh",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "getGroupMember": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/groups/{id}/members/{username}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "setMyGroupName": {
+      "method": "PUT",
+      "path": "/v1/accounts/{a}/groups/{id}/my-name",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "getGroupQrCode": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/groups/{id}/qr-code",
+      "mode": "raw",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "image/*"
+    },
+    "refreshGroup": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/groups/{id}/refresh",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "lookupGroup": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/groups/{room}/lookup",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "removeGroupMembers": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/groups/{room}/members",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    },
+    "listGroupMembers": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/groups/{room}/members",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "addGroupMembers": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/groups/{room}/members",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": true
+      }
+    }
+  },
+  "media": {
+    "getJob": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/jobs/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [],
+      "accept": "application/json"
+    },
+    "cancelJob": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/jobs/{id}/cancel",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [],
+      "accept": "application/json"
+    },
+    "retryJob": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/jobs/{id}/retry",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": false
+    },
+    "retryJobCompletedUpload": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/jobs/{id}/retry-completed-upload",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "getMediaJob": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/media-jobs/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [],
+      "accept": "application/json"
+    },
+    "cancelMediaJob": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/media-jobs/{id}/cancel",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [],
+      "accept": "application/json"
+    },
+    "retryMediaJob": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/media-jobs/{id}/retry",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": false
+    },
+    "retryMediaJobCompletedUpload": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/media-jobs/{id}/retry-completed-upload",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "createMediaTicket": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/media-tickets",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "repairMediaWriteback": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/media-writeback/repair",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "lookupMedia": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/media/lookup",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "getMediaAsset": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/media/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json"
+    },
+    "getMediaContent": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/media/{id}/content",
+      "mode": "raw",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "*/*"
+    },
+    "getMessageCardAvatar": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/messages/{id}/card-avatar",
+      "mode": "raw",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "image/*"
+    },
+    "getMessageImage": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/messages/{id}/image",
+      "mode": "raw",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "image/*"
+    },
+    "listChatHistoryItemMedia": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/messages/{id}/items/{item}/media",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json"
+    },
+    "startChatHistoryItemMediaTransfer": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/messages/{id}/items/{item}/media-transfers",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "listMessageMedia": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/messages/{id}/media",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json"
+    },
+    "startMediaTransfer": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/messages/{id}/media-transfers",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "uploadSource": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/uploads",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json",
+      "body": "multipart/form-data",
+      "bodyRequired": true
+    },
+    "releaseUpload": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/uploads/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json"
+    }
+  },
+  "moments": {
+    "listMomentNotices": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/moment-notices",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "markMomentNoticesRead": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/moment-notices/read",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read-state"
+      ],
+      "accept": "application/json"
+    },
+    "listMoments": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/moments",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "postMoment": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/moments",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": false
+      }
+    },
+    "deleteMoment": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/moments/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json"
+    },
+    "getMoment": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/moments/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "getMomentArticle": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/moments/{id}/article",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "commentMoment": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/moments/{id}/comments",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true,
+      "headers": {
+        "Idempotency-Key": false
+      }
+    },
+    "deleteMomentComment": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/moments/{id}/comments/{comment}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json"
+    },
+    "unlikeMoment": {
+      "method": "DELETE",
+      "path": "/v1/accounts/{a}/moments/{id}/like",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json"
+    },
+    "likeMoment": {
+      "method": "PUT",
+      "path": "/v1/accounts/{a}/moments/{id}/like",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "send"
+      ],
+      "accept": "application/json"
+    },
+    "getMomentMedia": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/moments/{id}/media/{index}/content",
+      "mode": "raw",
+      "authenticated": true,
+      "scopes": [
+        "media"
+      ],
+      "accept": "image/* or video/mp4"
+    }
+  },
+  "threads": {
+    "listThreads": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/threads",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "getThread": {
+      "method": "GET",
+      "path": "/v1/accounts/{a}/threads/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read"
+      ],
+      "accept": "application/json"
+    },
+    "setThreadFold": {
+      "method": "PUT",
+      "path": "/v1/accounts/{a}/threads/{id}/fold",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "setThreadNotifications": {
+      "method": "PUT",
+      "path": "/v1/accounts/{a}/threads/{id}/notifications",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "setThreadPin": {
+      "method": "PUT",
+      "path": "/v1/accounts/{a}/threads/{id}/pin",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "admin"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "markThreadRead": {
+      "method": "POST",
+      "path": "/v1/accounts/{a}/threads/{thread}/read-state",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "read-state"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    }
+  },
+  "tokens": {
+    "listTokens": {
+      "method": "GET",
+      "path": "/v1/tokens",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "owner"
+      ],
+      "accept": "application/json"
+    },
+    "issueToken": {
+      "method": "POST",
+      "path": "/v1/tokens",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "owner"
+      ],
+      "accept": "application/json",
+      "body": "application/json",
+      "bodyRequired": true
+    },
+    "revokeToken": {
+      "method": "DELETE",
+      "path": "/v1/tokens/{id}",
+      "mode": "json",
+      "authenticated": true,
+      "scopes": [
+        "owner"
+      ],
+      "accept": "application/json"
+    }
+  }
+}
