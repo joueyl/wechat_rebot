@@ -7,6 +7,15 @@ export interface Persona {
   enabled: boolean;
 }
 export type ChatKind = 'direct' | 'group';
+const profileLimits = {
+  preferredName: 64,
+  personality: 240,
+  interests: 240,
+  replyStyle: 240,
+  reminderPreferences: 240,
+  notes: 400,
+} as const;
+export type MemberProfile = Partial<Record<keyof typeof profileLimits, string>>;
 export const replyProviders = ['openai', 'deepseek'] as const;
 export type ReplyProvider = (typeof replyProviders)[number];
 export type ReplyScene = 'chat' | 'rag';
@@ -26,6 +35,11 @@ export interface ConversationBinding extends Omit<Binding, 'mode' | 'respond'> {
   enabled: boolean;
   modelMentions?: boolean;
   imageReplies?: boolean;
+  knowledgeTool?: boolean;
+  profile?: MemberProfile;
+  profileTool?: boolean;
+  peerProfileTool?: boolean;
+  learnProfile?: boolean;
   mode: Binding['mode'] | 'inherit';
   respond: Exclude<Binding['respond'], 'off'>;
 }
@@ -48,7 +62,13 @@ export interface BotConfig {
   personas: Persona[];
   defaults: Binding;
   conversations: ConversationBinding[];
-  members: { groupId: string; senderId: string; supplement: string }[];
+  members: {
+    groupId: string;
+    senderId: string;
+    supplement: string;
+    profile?: MemberProfile;
+    learnProfile?: boolean;
+  }[];
   commands: Command[];
   libraries: {
     id: string;
@@ -59,6 +79,8 @@ export interface BotConfig {
   distance: number;
 }
 export interface Incoming {
+  receivedAt?: number;
+  serverId?: string;
   kind: ChatKind;
   conversationId: string;
   senderId: string;
@@ -136,6 +158,22 @@ function flag(value: unknown) {
     throw new BadRequestException('开关必须为布尔值。');
   return value;
 }
+
+function memberProfile(value: unknown): MemberProfile | undefined {
+  if (value === undefined) return;
+  const raw = object(value);
+  const profile: MemberProfile = {};
+  for (const [name, value] of Object.entries(raw)) {
+    if (!Object.hasOwn(profileLimits, name))
+      throw new BadRequestException('未知成员档案字段。');
+    const field = name as keyof MemberProfile;
+    const text = str(value, profileLimits[field], true);
+    if (/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(text))
+      throw new BadRequestException('成员档案请使用单行文本。');
+    if (text) profile[field] = text;
+  }
+  return Object.keys(profile).length ? profile : undefined;
+}
 function rows<T>(
   value: unknown,
   transform: (row: Record<string, unknown>) => T,
@@ -198,6 +236,9 @@ export function parseConfig(value: unknown): BotConfig {
         x.modelMentions === undefined ? false : flag(x.modelMentions);
       const imageReplies =
         x.imageReplies === undefined ? false : flag(x.imageReplies);
+      if (kind === 'group' && x.profile !== undefined)
+        throw new BadRequestException('群成员档案请配置到对应成员。');
+      const profile = memberProfile(x.profile);
       return {
         ...previous,
         mode: inherited ? 'inherit' : previous.mode,
@@ -206,14 +247,37 @@ export function parseConfig(value: unknown): BotConfig {
         kind,
         ...(kind === 'group' && modelMentions ? { modelMentions: true } : {}),
         ...(imageReplies ? { imageReplies: true } : {}),
+        ...(profile ? { profile } : {}),
+        ...(x.profileTool === undefined
+          ? {}
+          : { profileTool: flag(x.profileTool) }),
+        ...(kind === 'group' && x.peerProfileTool !== undefined
+          ? { peerProfileTool: flag(x.peerProfileTool) }
+          : {}),
+        ...(x.learnProfile === undefined
+          ? {}
+          : { learnProfile: flag(x.learnProfile) }),
+        ...(x.knowledgeTool === undefined
+          ? {}
+          : { knowledgeTool: flag(x.knowledgeTool) }),
         target: key(x.target),
       };
     }),
-    members: rows(raw.members, (x) => ({
-      groupId: key(x.groupId),
-      senderId: key(x.senderId),
-      supplement: str(x.supplement, 4000),
-    })),
+    members: rows(raw.members, (x) => {
+      const profile = memberProfile(x.profile);
+      const learnProfile =
+        x.learnProfile === undefined ? false : flag(x.learnProfile);
+      const supplement = str(x.supplement ?? '', 4000, true);
+      return {
+        groupId: key(x.groupId),
+        senderId: key(x.senderId),
+        supplement,
+        ...(profile ? { profile } : {}),
+        ...(learnProfile ? { learnProfile: true } : {}),
+      };
+    }).filter(
+      (member) => member.supplement || member.profile || member.learnProfile,
+    ),
     commands: rows(raw.commands, (x) => {
       const token = str(x.token, 40);
       if (!/^\/[\p{L}\p{N}_-]+$/u.test(token))
@@ -284,9 +348,28 @@ export function parseIncoming(value: unknown): Incoming {
   };
 }
 
-export function resolveRules(config: BotConfig, input: Incoming) {
+export function conversationPolicy(
+  config: BotConfig,
+  kind: ChatKind,
+  id: string,
+) {
   const conversation = config.conversations.find(
-    (x) => x.kind === input.kind && x.target === input.conversationId,
+    (x) => x.kind === kind && x.target === id,
+  );
+  const responseMode =
+    conversation?.respond === 'always' ? 'always' : config.defaults.respond;
+  return {
+    conversation,
+    responseMode,
+    disabled: conversation?.enabled === false || responseMode === 'off',
+  };
+}
+
+export function resolveRules(config: BotConfig, input: Incoming) {
+  const { conversation, responseMode, disabled } = conversationPolicy(
+    config,
+    input.kind,
+    input.conversationId,
   );
   const person = config.personas.find(
     (x) =>
@@ -318,10 +401,6 @@ export function resolveRules(config: BotConfig, input: Incoming) {
       ) ??
       config.commands.find((x) => x.kind === 'account' && x.token === token))
     : undefined;
-  const responseMode =
-    conversation?.respond === 'default'
-      ? config.defaults.respond
-      : (conversation?.respond ?? config.defaults.respond);
   const defaultLibraries = (config.defaults.libraries ?? []).filter((id) =>
     config.libraries.some((k) => k.id === id && k.kind === 'account'),
   );
@@ -336,31 +415,37 @@ export function resolveRules(config: BotConfig, input: Incoming) {
   const authorized = command?.libraries
     ? permitted.filter((x) => command.libraries?.includes(x))
     : permitted;
-  const skip =
-    conversation?.enabled === false || responseMode === 'off'
-      ? 'conversation_disabled'
-      : token && !command
-        ? 'unknown_command'
-        : command && !command.enabled
-          ? 'command_disabled'
-          : input.kind === 'group' &&
-              !command &&
-              !input.mentioned &&
-              responseMode !== 'always'
-            ? 'not_triggered'
-            : '';
+  const skip = disabled
+    ? 'conversation_disabled'
+    : token && !command
+      ? 'unknown_command'
+      : command && !command.enabled
+        ? 'command_disabled'
+        : input.kind === 'group' &&
+            !command &&
+            !input.mentioned &&
+            responseMode !== 'always'
+          ? 'not_triggered'
+          : '';
   return {
     skip,
+    // Context isolation only; never infer a need for search from the question.
+    standaloneSearchInput:
+      !token &&
+      !input.quotedText &&
+      !input.quotedSenderId &&
+      !input.imageSource,
     modelMentions:
       input.kind === 'group' && conversation?.modelMentions === true,
     imageReplies: conversation?.imageReplies === true,
+    knowledgeTool: conversation?.knowledgeTool,
     action:
       command?.action ??
       (conversation?.mode === 'inherit'
         ? config.defaults.mode
         : (conversation?.mode ?? config.defaults.mode)),
     question:
-      (commandMatch ? commandMatch[2]?.trim() : message) ||
+      (commandMatch ? commandMatch[2]?.trim() : message.trim()) ||
       (input.imageSource
         ? '请描述这张图片，并指出其中有用的信息。'
         : input.quotedText
@@ -375,6 +460,24 @@ export function resolveRules(config: BotConfig, input: Incoming) {
         ? 'conversation'
         : 'account'
       : '',
+    sharedSystem: [
+      person?.prompt,
+      config.defaults.supplement,
+      conversation?.supplement,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    memberSupplement: member?.supplement,
+    learnProfile: conversation?.learnProfile ?? member?.learnProfile === true,
+    profileTool: conversation?.profileTool === true,
+    peerProfileTool:
+      input.kind === 'group' && conversation?.peerProfileTool === true,
+    memberProfile:
+      input.kind === 'group'
+        ? member?.profile
+        : input.senderId === input.conversationId
+          ? conversation?.profile
+          : undefined,
     system: [
       person?.prompt,
       config.defaults.supplement,

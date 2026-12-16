@@ -18,6 +18,30 @@ function count(value: unknown): number {
   return value;
 }
 
+export interface TaskSchedule {
+  kind: 'group' | 'direct';
+  thread: string;
+  member?: string;
+  trigger?: string;
+  time?: string;
+  minutes?: number;
+}
+
+function reminder(value: unknown) {
+  if (value == null) return;
+  const item = object(value);
+  return {
+    at: count(item.at),
+    source: text(item.source),
+    thread: text(item.thread),
+    name: text(item.name),
+    memberName: item.memberName ? text(item.memberName) : '',
+    trigger: text(item.trigger),
+    notice: item.notice ? text(item.notice) : '',
+    delivery: text(item.delivery),
+  };
+}
+
 function task(value: unknown) {
   const item = object(value);
   if (typeof item.completed !== 'boolean')
@@ -27,6 +51,7 @@ function task(value: unknown) {
     title: text(item.title),
     completed: item.completed,
     createdAt: text(item.createdAt),
+    reminder: reminder(item.reminder),
   };
 }
 
@@ -66,10 +91,12 @@ export function addWorkspaceTask(
   accountId: string,
   title: string,
   signal?: AbortSignal,
+  reminder?: TaskSchedule,
 ) {
   return requestJson(`${path(accountId)}/tasks`, task, {
     method: 'POST',
-    json: { title },
+    json: { title, reminder },
+    timeoutMs: 15000,
     signal,
   });
 }

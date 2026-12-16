@@ -38,6 +38,7 @@ import {
   type Log,
   type Preview,
   type PreviewInput,
+  type TokenUsage,
 } from '../../api/admin/bot';
 import { HttpError } from '../../api/request';
 import {
@@ -50,6 +51,9 @@ import {
 import { useWorkspace } from '../wx-accounts/workspace-context';
 
 const props = defineProps<{ section: string }>();
+function tokenCounts(counts: TokenUsage['generation']) {
+  return counts ? `${counts.inputTokens} / ${counts.cachedTokens}` : '—';
+}
 const { account } = useWorkspace();
 const sections = [
   ['rules', '账号默认规则'],
@@ -107,6 +111,7 @@ const display: Record<string, string> = {
   preview: '仅预览规则',
   generated: '模型已生成',
   fixed: '固定回复',
+  task: '待办请求',
   no_evidence: '资料不足',
   retrieval_error: '检索失败',
   model_error: '模型不可用',
@@ -923,6 +928,15 @@ onUnmounted(() => controller.abort());
           <p>
             检索 {{ outcome.retrievalMs }} ms · 生成 {{ outcome.modelMs }} ms
           </p>
+          <p
+            v-if="
+              outcome.tokenUsage?.webDecision || outcome.tokenUsage?.generation
+            "
+          >
+            Token（输入 / 缓存命中） · 联网判断
+            {{ tokenCounts(outcome.tokenUsage.webDecision) }} · 正文生成
+            {{ tokenCounts(outcome.tokenUsage.generation) }}
+          </p>
           <details v-if="outcome.effectivePersona || outcome.instruction">
             <summary>查看本轮生效指令</summary>
             <p class="bot-answer">
@@ -950,7 +964,10 @@ onUnmounted(() => controller.abort());
         <h2>执行记录</h2>
         <ElButton :loading="busy" @click="run(readLogs)">刷新日志</ElButton>
       </header>
-      <p>仅记录命令、提供商、耗时和发送状态等运行信息，不保存原始聊天正文。</p>
+      <p>
+        Token 按阶段显示总输入 / 缓存命中。—
+        表示未调用或未返回用量。执行记录不保存聊天正文或搜索词。
+      </p>
       <ElTable :data="logs" empty-text="暂无自动回复记录">
         <ElTableColumn label="时间" min-width="150"
           ><template #default="{ row }">{{
@@ -988,6 +1005,16 @@ onUnmounted(() => controller.abort());
             {{ row.detail.modelMs ?? '—' }} ms</template
           ></ElTableColumn
         >
+        <ElTableColumn label="Token（输入 / 命中）" min-width="190">
+          <template #default="{ row }">
+            <div>
+              联网判断 {{ tokenCounts(row.detail.tokenUsage?.webDecision) }}
+            </div>
+            <div>
+              正文生成 {{ tokenCounts(row.detail.tokenUsage?.generation) }}
+            </div>
+          </template>
+        </ElTableColumn>
         <ElTableColumn label="发送回执" min-width="110"
           ><template #default="{ row }"
             ><ElButton

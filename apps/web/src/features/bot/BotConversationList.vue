@@ -22,6 +22,9 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { onBeforeRouteLeave, RouterLink } from 'vue-router';
 import {
   botCatalog,
+  clearLearnedProfile,
+  updateLearnedProfile,
+  type LearnedProfile,
   readBot,
   saveBot,
   setBotConversationEnabled,
@@ -32,6 +35,7 @@ import {
 } from '../../api/admin/bot';
 import { HttpError } from '../../api/request';
 import LoginIcon from '../admin-login/LoginIcon.vue';
+import MemberProfileFields from './MemberProfileFields.vue';
 import { useWorkspace } from '../wx-accounts/workspace-context';
 
 type Entry = { id: string; name: string };
@@ -290,7 +294,12 @@ async function save() {
   if (rule.kind === 'group')
     config.members = [
       ...config.members.filter((x) => x.groupId !== rule.target),
-      ...members,
+      ...members.filter(
+        (member) =>
+          member.learnProfile ||
+          member.supplement.trim() ||
+          Object.values(member.profile ?? {}).some((value) => value.trim()),
+      ),
     ];
   writing.value = true;
   error.value = '';
@@ -304,6 +313,20 @@ async function save() {
     );
     state.revision = revision;
     state.config = config;
+    state.learnedProfiles = state.learnedProfiles?.filter((item) => {
+      const rule = config.conversations.find(
+        (itemRule) => itemRule.target === item.groupId,
+      );
+      return (
+        rule?.learnProfile ??
+        config.members.some(
+          (member) =>
+            member.groupId === item.groupId &&
+            member.senderId === item.senderId &&
+            member.learnProfile,
+        )
+      );
+    });
     resetDraft(rule.target);
     feedback.value = '当前会话配置已保存。';
   } catch (reason) {
@@ -346,6 +369,100 @@ async function searchMembers(search: string) {
     if (!request.signal.aborted) memberError.value = true;
   } finally {
     if (!request.signal.aborted) memberLoading.value = false;
+  }
+}
+const learnedForConversation = computed(
+  () =>
+    snapshot.value?.learnedProfiles?.filter(
+      (item) => item.groupId === draft.value?.rule.target,
+    ) ?? [],
+);
+const refreshingLearnedProfiles = ref(false);
+async function refreshLearnedProfiles() {
+  const state = snapshot.value;
+  if (!state || refreshingLearnedProfiles.value || writing.value) return;
+  refreshingLearnedProfiles.value = true;
+  error.value = '';
+  try {
+    const latest = await readBot(account.value.id, pending.signal);
+    // Do not reload the configuration or discard an unsaved conversation draft.
+    if (snapshot.value === state) {
+      state.learnedProfiles = latest.learnedProfiles;
+      state.learnedTraitOptions = latest.learnedTraitOptions;
+    }
+  } catch (reason) {
+    if (!pending.signal.aborted) error.value = describe(reason);
+  } finally {
+    refreshingLearnedProfiles.value = false;
+  }
+}
+const learningEnabled = computed(
+  () =>
+    draft.value?.rule.learnProfile ??
+    draft.value?.members.some((member) => member.learnProfile) ??
+    false,
+);
+const learningEdit = ref<{ item: LearnedProfile; traits: string[] }>();
+function editInference(item: LearnedProfile) {
+  learningEdit.value = { item, traits: [...item.traitIds] };
+}
+async function saveInference(
+  item: LearnedProfile,
+  traits: string[] | 'resume',
+) {
+  const state = snapshot.value;
+  if (!state || writing.value) return;
+  writing.value = true;
+  error.value = '';
+  feedback.value = '';
+  try {
+    const updated = await updateLearnedProfile(
+      account.value.id,
+      item,
+      traits,
+      pending.signal,
+    );
+    state.learnedProfiles = state.learnedProfiles?.map((row) =>
+      row.groupId === updated.groupId && row.senderId === updated.senderId
+        ? updated
+        : row,
+    );
+    learningEdit.value = undefined;
+    feedback.value =
+      traits === 'resume'
+        ? '已恢复自动更新。'
+        : '已保存修正，自动学习不会覆盖这些标签。';
+  } catch (reason) {
+    if (!pending.signal.aborted)
+      error.value =
+        reason instanceof HttpError && reason.code === 'learned_profile_changed'
+          ? '档案已变化，请刷新后重新打开。'
+          : describe(reason);
+  } finally {
+    writing.value = false;
+  }
+}
+async function clearInference(sender: string) {
+  const state = snapshot.value;
+  const thread = draft.value?.rule.target;
+  if (!state || !thread || writing.value) return;
+  writing.value = true;
+  error.value = '';
+  try {
+    await clearLearnedProfile(account.value.id, thread, sender, pending.signal);
+    state.learnedProfiles = state.learnedProfiles?.filter(
+      (item) => item.groupId !== thread || item.senderId !== sender,
+    );
+    if (
+      learningEdit.value?.item.groupId === thread &&
+      learningEdit.value.item.senderId === sender
+    )
+      learningEdit.value = undefined;
+    feedback.value = '已删除学习结果；开启学习后，后续符合条件时仍可重新学习。';
+  } catch (reason) {
+    if (!pending.signal.aborted) error.value = describe(reason);
+  } finally {
+    writing.value = false;
   }
 }
 function addMember() {
@@ -547,14 +664,210 @@ onUnmounted(() => {
                   RAG；群聊仍遵循原有触发规则。</small
                 >
               </ElFormItem>
-              <ElFormItem label="当前会话的人设补充">
+              <ElFormItem
+                :label="
+                  props.kind === 'group' ? '群组偏好补充' : '联系人偏好补充'
+                "
+              >
                 <ElInput
                   v-model="draft.rule.supplement"
                   type="textarea"
                   :rows="3"
                   maxlength="4000"
-                  placeholder="只应用于这一个会话"
+                  :placeholder="
+                    props.kind === 'group'
+                      ? '例如：这个群回复先给结论，再给步骤'
+                      : '例如：这位联系人喜欢简短说明，避免术语'
+                  "
                 />
+              </ElFormItem>
+              <ElFormItem label="按需读取档案">
+                <ElSwitch
+                  v-model="draft.rule.profileTool"
+                  active-text="允许 Pi Agent 按需读取"
+                />
+                <small
+                  >默认关闭。关闭时不提供档案读取工具，不影响手动补充或保存档案。</small
+                >
+              </ElFormItem>
+              <ElFormItem
+                v-if="props.kind === 'group'"
+                label="允许查看其他成员"
+              >
+                <ElSwitch
+                  v-model="draft.rule.peerProfileTool"
+                  :disabled="!draft.rule.profileTool"
+                  active-text="允许查询本群成员档案"
+                />
+                <small
+                  >必须先开启档案读取。请先确认群成员同意。仅在本群共享允许的档案字段，不共享管理员备注、提醒偏好。</small
+                >
+              </ElFormItem>
+              <ElFormItem label="从聊天学习成员档案">
+                <ElSwitch
+                  :model-value="learningEnabled"
+                  :active-text="
+                    props.kind === 'group'
+                      ? '从本群聊天学习档案'
+                      : '从私聊学习联系人档案'
+                  "
+                  @change="draft.rule.learnProfile = $event === true"
+                />
+                <small
+                  >需开启此会话的
+                  RAG。按发言人分别学习本人自述的兴趣及沟通风格，不覆盖手动档案。关闭并保存会清除该会话的学习结果。</small
+                >
+              </ElFormItem>
+              <section
+                class="conversation-subsection"
+                aria-label="学习到的档案"
+              >
+                <div class="conversation-toolbar">
+                  <h3>学习到的档案</h3>
+                  <ElButton
+                    size="small"
+                    :loading="refreshingLearnedProfiles"
+                    :disabled="writing || !!learningEdit"
+                    @click="refreshLearnedProfiles"
+                    >刷新结果</ElButton
+                  >
+                </div>
+                <p
+                  v-if="!learnedForConversation.length"
+                  class="conversation-help"
+                >
+                  {{
+                    learningEnabled
+                      ? '暂无学习结果。保存学习设置并开启该会话的 RAG 后，符合条件的发言才会生成档案。'
+                      : '暂无学习结果。可在上方开启「从聊天学习成员档案」并保存。'
+                  }}
+                </p>
+                <div
+                  v-for="item in learnedForConversation"
+                  :key="item.senderId"
+                  class="conversation-inline"
+                >
+                  <span v-if="props.kind === 'group'"
+                    >{{ item.senderId }}：</span
+                  >
+                  <span>{{ item.traits.join('、') }}</span>
+                  <ElTag v-if="item.pinned" size="small">手动修正</ElTag>
+                  <ElButton
+                    text
+                    :disabled="writing"
+                    @click="editInference(item)"
+                    >编辑标签</ElButton
+                  >
+                  <ElButton
+                    v-if="item.pinned"
+                    text
+                    :disabled="writing"
+                    @click="saveInference(item, 'resume')"
+                  >
+                    恢复自动更新
+                  </ElButton>
+                  <ElButton
+                    v-if="
+                      props.kind === 'group' &&
+                      !draft.members.some(
+                        (member) => member.senderId === item.senderId,
+                      )
+                    "
+                    text
+                    @click="
+                      memberId = item.senderId;
+                      addMember();
+                    "
+                    >补充手动档案</ElButton
+                  >
+                  <ElButton
+                    text
+                    type="danger"
+                    :disabled="writing"
+                    @click="clearInference(item.senderId)"
+                    >删除学习结果</ElButton
+                  >
+                </div>
+                <div
+                  v-if="
+                    learningEdit &&
+                    learningEdit.item.groupId === draft.rule.target &&
+                    learnedForConversation.some(
+                      (item) => item.senderId === learningEdit?.item.senderId,
+                    )
+                  "
+                  class="conversation-detail"
+                >
+                  <p>
+                    编辑 {{ learningEdit.item.senderId }} 的学习标签（最多 3
+                    项）
+                  </p>
+                  <ElSelect
+                    v-model="learningEdit.traits"
+                    multiple
+                    :multiple-limit="3"
+                    :teleported="false"
+                    aria-label="学习标签"
+                  >
+                    <ElOption
+                      v-for="option in snapshot?.learnedTraitOptions"
+                      :key="option.id"
+                      :label="option.label"
+                      :value="option.id"
+                    />
+                  </ElSelect>
+                  <div class="conversation-inline">
+                    <ElButton
+                      :disabled="writing"
+                      @click="learningEdit = undefined"
+                      >取消</ElButton
+                    >
+                    <ElButton
+                      type="primary"
+                      :disabled="writing || !learningEdit.traits.length"
+                      @click="
+                        saveInference(learningEdit.item, learningEdit.traits)
+                      "
+                      >保存标签</ElButton
+                    >
+                  </div>
+                </div>
+              </section>
+              <MemberProfileFields
+                v-if="props.kind === 'direct'"
+                v-model="draft.rule.profile"
+              />
+              <ElButton
+                v-if="props.kind === 'direct' && draft.rule.profile"
+                text
+                type="danger"
+                @click="draft.rule.profile = undefined"
+              >
+                删除联系人档案
+              </ElButton>
+              <ElFormItem label="知识库调用">
+                <ElSelect
+                  :model-value="
+                    draft.rule.knowledgeTool === undefined
+                      ? 'legacy'
+                      : draft.rule.knowledgeTool
+                        ? 'agent'
+                        : 'off'
+                  "
+                  :teleported="false"
+                  @change="
+                    draft.rule.knowledgeTool =
+                      $event === 'legacy' ? undefined : $event === 'agent'
+                  "
+                >
+                  <ElOption value="agent" label="开启 · 由 Pi Agent 按需查询" />
+                  <ElOption value="off" label="关闭 · 不查知识库" />
+                  <ElOption value="legacy" label="沿用原回复方式" />
+                </ElSelect>
+                <small
+                  >只查下方授权的已发布资料。关闭不影响独立的群聊 RAG
+                  记忆。</small
+                >
               </ElFormItem>
               <ElFormItem label="可用知识库">
                 <ElCheckbox
@@ -673,9 +986,9 @@ onUnmounted(() => {
               <section
                 v-if="kind === 'group'"
                 class="conversation-subsection"
-                aria-label="群成员人设补充"
+                aria-label="群成员档案"
               >
-                <h3>群成员人设补充</h3>
+                <h3>群成员档案</h3>
                 <p class="conversation-help">
                   只在该成员于本群发言时生效，不影响私聊或其他群。
                 </p>
@@ -706,7 +1019,7 @@ onUnmounted(() => {
                       draft.members.some((x) => x.senderId === memberId.trim())
                     "
                     @click="addMember"
-                    >添加成员补充</ElButton
+                    >添加成员档案</ElButton
                   >
                 </div>
                 <p v-if="memberError" class="conversation-help">
@@ -723,15 +1036,17 @@ onUnmounted(() => {
                       text
                       type="danger"
                       @click="draft.members.splice(index, 1)"
-                      >移除</ElButton
+                      >删除成员档案</ElButton
                     >
                   </div>
                   <ElInput
                     v-model="member.supplement"
                     type="textarea"
                     maxlength="4000"
+                    placeholder="例如：这位成员喜欢简短回复。仅本人在本群发言时使用"
                     :aria-label="`${member.senderId}的人设补充`"
                   />
+                  <MemberProfileFields v-model="member.profile" />
                 </div>
               </section>
               <div class="conversation-footer">

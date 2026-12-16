@@ -238,12 +238,6 @@
   overflow-wrap: anywhere;
 }
 
-.wx-workspace-create {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
 .wx-workspace-info {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

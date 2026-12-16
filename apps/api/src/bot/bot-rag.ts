@@ -20,6 +20,7 @@ import { WxService } from '../wx/wx.service';
 import { key, object, str } from './bot-rules';
 import { BotStore, type RagMessage, type RagScope } from './bot-store';
 import { BotRagEmbedding } from './bot-rag-embedding';
+import type { ContextMessage } from './bot-group-context';
 
 const cursorValue = (value: unknown) =>
   typeof value === 'string' && /^\d{1,30}$/.test(value) ? value : undefined;
@@ -94,26 +95,41 @@ export class BotRagIndexer implements OnModuleInit, OnModuleDestroy {
     this.shutdown.abort();
   }
 
-  async recent(account: string, thread: string, currentId: string) {
+  async recent(
+    account: string,
+    thread: string,
+    currentId: string,
+  ): Promise<ContextMessage[]> {
     const scope = this.store.ragStrategy(account, thread);
     if (!scope) return [];
+    const group = thread.endsWith('@chatroom');
+    const limit = group ? 200 : recentMessageLimit + 1;
     const page = await this.wx.api.messages.listThreadMessages({
       path: { a: account, thread },
-      query: { pageQuery: { limit: recentMessageLimit + 1 } },
+      query: { pageQuery: { limit } },
       timeoutMs: 2500,
       signal: this.shutdown.signal,
     });
     const current = this.store.ragStrategy(account, thread);
     if (current?.id !== scope.id || current.revision !== scope.revision)
       return [];
-    const { messages } = collect(
+    const { messages, removed } = collect(
       { account, thread },
-      page.items.slice(0, recentMessageLimit + 1),
+      page.items.slice(0, limit),
       Date.now(),
     );
+    const trigger = messages.findIndex(({ id }) => id === currentId);
+    if (group)
+      return this.store.mergeGroupContext(
+        account,
+        thread,
+        scope,
+        (trigger < 0 ? messages : messages.slice(trigger + 1)).reverse(),
+        removed,
+        currentId,
+      );
     const seen = new Set([currentId]);
     let budget = 4800;
-    const trigger = messages.findIndex(({ id }) => id === currentId);
     return (trigger < 0 ? messages : messages.slice(trigger + 1))
       .slice(0, recentMessageLimit)
       .flatMap((message) => {

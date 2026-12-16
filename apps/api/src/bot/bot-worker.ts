@@ -4,12 +4,12 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { WxApiError, type WxSchemas } from '@wechat-bot/wx';
+import { WxApiError } from '@wechat-bot/wx';
 import { createHash } from 'node:crypto';
-import { setTimeout as delay } from 'node:timers/promises';
 import { WxLoginService } from '../wx/login/wx-login.service';
 import { WxService } from '../wx/wx.service';
 import { type Incoming } from './bot-rules';
+import { sendWechat, sendState } from './bot-send';
 import { BotService } from './bot-service';
 
 function record(value: unknown) {
@@ -137,67 +137,6 @@ export class BotWorker implements OnModuleInit, OnModuleDestroy {
       store.setCursor(account, page.cursor, initial.revision);
   }
 
-  private async send(
-    account: string,
-    input: Incoming,
-    reply: string,
-    key: string,
-    quote: WxSchemas['QuoteSendReference'] | undefined,
-    mentionUserIds: string[],
-  ) {
-    try {
-      const result = await this.wx.api.messages.createSend({
-        path: { a: account },
-        headers: { 'Idempotency-Key': key },
-        body: {
-          threadId: input.conversationId,
-          text: reply,
-          // The wx API has a lower payload limit for native quote replies.
-          ...(quote && Buffer.byteLength(reply, 'utf8') <= 16 * 1024
-            ? { quote }
-            : {}),
-          ...(input.kind === 'group' && mentionUserIds.length
-            ? { mentions: { userIds: mentionUserIds } }
-            : {}),
-        },
-        timeoutMs: 8000,
-        signal: this.abort.signal,
-      });
-      let state = this.sendState(result);
-      for (let attempt = 0; state === 'submitted' && attempt < 3; attempt++) {
-        await delay(600, undefined, { signal: this.abort.signal });
-        state = await this.lookupSend(account, key);
-      }
-      return state;
-    } catch {
-      return this.lookupSend(account, key);
-    }
-  }
-
-  private async lookupSend(account: string, key: string) {
-    try {
-      return this.sendState(
-        await this.wx.api.messages.getSendByKey({
-          path: { a: account },
-          query: { sendKeyQuery: { key } },
-          timeoutMs: 5000,
-          signal: this.abort.signal,
-        }),
-      );
-    } catch {
-      return 'send_unknown';
-    }
-  }
-
-  private sendState(value: unknown) {
-    const state = record(value)?.state;
-    if (state === 'accepted' || state === 'succeeded') return 'sent';
-    if (state === 'failed' || state === 'cancelled') return 'send_failed';
-    if (state === 'queued' || state === 'running' || state === 'submitting')
-      return 'submitted';
-    return 'send_unknown';
-  }
-
   async reconcile(account: string, key: string) {
     const logs = this.bot.store.logs(account);
     const entry = logs.find(
@@ -208,7 +147,7 @@ export class BotWorker implements OnModuleInit, OnModuleDestroy {
     if (!entry) return;
     let state = 'send_unknown';
     try {
-      state = this.sendState(
+      state = sendState(
         await this.wx.api.messages.getSendByKey({
           path: { a: account },
           query: { sendKeyQuery: { key } },
@@ -293,6 +232,8 @@ export class BotWorker implements OnModuleInit, OnModuleDestroy {
       return;
     const input: Incoming = {
       kind,
+      receivedAt: at,
+      serverId: identifier(message.serverId),
       messageId,
       conversationId,
       senderId,
@@ -338,6 +279,7 @@ export class BotWorker implements OnModuleInit, OnModuleDestroy {
         imageSource,
         retrievalMs: result.retrievalMs,
         modelMs: result.modelMs,
+        tokenUsage: result.tokenUsage,
         citations: result.evidence.map(
           ({ documentId, version, id, distance }) => ({
             documentId,
@@ -364,10 +306,12 @@ export class BotWorker implements OnModuleInit, OnModuleDestroy {
         return;
       }
       store.record(account, key, 'submit_started', detail);
-      const serverId = identifier(message.serverId);
-      const state = await this.send(
+      const { serverId } = input;
+      const state = await sendWechat(
+        this.wx,
+        this.abort.signal,
         account,
-        input,
+        input.conversationId,
         result.answer,
         key,
         serverId ? { messageId, serverId } : undefined,

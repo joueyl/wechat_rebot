@@ -25,6 +25,7 @@ import {
   str,
 } from './bot-rules';
 import { BotService } from './bot-service';
+import { learnedTraits, parseLearnedTraits } from './bot-profile-learning';
 import { BotWorker } from './bot-worker';
 
 @Controller('api/admin/bot/:accountId')
@@ -44,8 +45,65 @@ export class BotController {
     return {
       ...stored,
       documents: this.bot.store.docs(account),
+      learnedProfiles: this.bot.store.learnedProfiles(account),
+      learnedTraitOptions: Object.entries(learnedTraits).map(([id, label]) => ({
+        id,
+        label,
+      })),
       model: this.bot.models(stored.config),
     };
+  }
+
+  @Patch('learned-profile')
+  async editLearnedProfile(
+    @Param('accountId') account: string,
+    @Query('thread') thread: string,
+    @Query('sender') sender: string,
+    @Body() body: unknown,
+  ) {
+    const target = key(thread);
+    const member = key(sender);
+    const data = object(body);
+    if (
+      typeof data.updatedAt !== 'number' ||
+      !Number.isSafeInteger(data.updatedAt) ||
+      data.updatedAt <= 0 ||
+      Object.keys(data).some(
+        (name) => !['updatedAt', 'traits', 'resume'].includes(name),
+      ) ||
+      (data.resume !== undefined &&
+        (data.resume !== true || data.traits !== undefined))
+    )
+      throw new BadRequestException('学习档案参数无效。');
+    const traits =
+      data.resume === true
+        ? 'resume'
+        : Array.isArray(data.traits)
+          ? parseLearnedTraits(JSON.stringify(data.traits))
+          : undefined;
+    if (!traits?.length)
+      throw new BadRequestException('请选择有效标签，清空请使用删除。');
+    await this.login.accountForWorkspace(account);
+    return this.bot.store.editLearnedProfile(
+      account,
+      target,
+      member,
+      data.updatedAt,
+      traits,
+    );
+  }
+
+  @Delete('learned-profile')
+  @HttpCode(204)
+  async clearLearnedProfile(
+    @Param('accountId') account: string,
+    @Query('thread') thread: string,
+    @Query('sender') sender: string,
+  ) {
+    const target = key(thread);
+    const member = key(sender);
+    await this.login.accountForWorkspace(account);
+    this.bot.store.clearLearnedProfile(account, target, member);
   }
 
   @Post('embedding-model')

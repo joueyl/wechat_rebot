@@ -5,6 +5,7 @@ import type { WxLoginService } from '../wx/login/wx-login.service';
 import type { WxService } from '../wx/wx.service';
 import { BotImages } from './bot-images';
 import { BotModel } from './bot-model';
+import { chatStream } from '../../test/pi-stream-fixtures';
 import { BotProviders } from './bot-providers';
 import { emptyConfig, newConversation } from './bot-rules';
 import { BotService } from './bot-service';
@@ -156,6 +157,8 @@ describe('WeChat image replies', () => {
               data: expect.stringMatching(/^\/9j\//) as unknown,
               mimeType: 'image/jpeg',
             },
+            undefined,
+            {},
           );
           expect(send).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -181,11 +184,9 @@ describe('WeChat image replies', () => {
       BOT_DEEPSEEK_API_KEY: 'fixture',
     });
     const store = new BotStore(config);
-    const fetch = jest.spyOn(global, 'fetch').mockResolvedValue(
-      Response.json({
-        choices: [{ finish_reason: 'stop', message: { content: '测试结果' } }],
-      }),
-    );
+    const fetch = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(chatStream('测试结果'));
     try {
       const model = new BotModel(config, new BotProviders(config, store));
       const png = (await validPng()).toString('base64');

@@ -3,6 +3,17 @@ import type { ReplyProvider, ReplyScene } from './bot-providers';
 
 export type ChatKind = 'direct' | 'group';
 export type Scope = 'account' | ChatKind;
+export type MemberProfile = Partial<
+  Record<
+    | 'preferredName'
+    | 'personality'
+    | 'interests'
+    | 'replyStyle'
+    | 'reminderPreferences'
+    | 'notes',
+    string
+  >
+>;
 export interface Binding {
   personaId: string;
   supplement: string;
@@ -16,6 +27,11 @@ export interface ConversationBinding extends Omit<Binding, 'mode' | 'respond'> {
   enabled: boolean;
   modelMentions?: boolean;
   imageReplies?: boolean;
+  knowledgeTool?: boolean;
+  profile?: MemberProfile;
+  profileTool?: boolean;
+  peerProfileTool?: boolean;
+  learnProfile?: boolean;
   mode: Binding['mode'] | 'inherit';
   respond: Exclude<Binding['respond'], 'off'>;
 }
@@ -30,7 +46,13 @@ export interface BotConfig {
   personas: { id: string; name: string; prompt: string; enabled: boolean }[];
   defaults: Binding;
   conversations: ConversationBinding[];
-  members: { groupId: string; senderId: string; supplement: string }[];
+  members: {
+    groupId: string;
+    senderId: string;
+    supplement: string;
+    profile?: MemberProfile;
+    learnProfile?: boolean;
+  }[];
   commands: {
     token: string;
     kind: Scope;
@@ -42,7 +64,17 @@ export interface BotConfig {
   }[];
   libraries: { id: string; name: string; kind: Scope; target: string }[];
 }
+export interface LearnedProfile {
+  groupId: string;
+  senderId: string;
+  traits: string[];
+  traitIds: string[];
+  pinned: boolean;
+  updatedAt: number;
+}
 export interface BotSnapshot {
+  learnedProfiles?: LearnedProfile[];
+  learnedTraitOptions?: { id: string; label: string }[];
   revision: number;
   config: BotConfig;
   model: {
@@ -70,6 +102,12 @@ export interface PreviewInput {
   text: string;
   mentioned: boolean;
 }
+export type TokenUsage = Partial<
+  Record<
+    'webDecision' | 'generation',
+    { inputTokens: number; cachedTokens: number }
+  >
+>;
 export interface Preview {
   effectivePersona: string;
   instruction: string;
@@ -86,6 +124,7 @@ export interface Preview {
   answer: string;
   retrievalMs: number;
   modelMs: number;
+  tokenUsage?: TokenUsage;
   evidence: {
     id: number;
     body: string;
@@ -107,6 +146,7 @@ export interface Log {
     outcome?: string;
     retrievalMs?: number;
     modelMs?: number;
+    tokenUsage?: TokenUsage;
   };
 }
 
@@ -227,6 +267,36 @@ export const testRagEmbedding = (
       timeoutMs: 12_000,
     },
   );
+export const clearLearnedProfile = (
+  account: string,
+  thread: string,
+  sender: string,
+  signal?: AbortSignal,
+) =>
+  requestVoid(
+    `${path(account)}/learned-profile?${new URLSearchParams({ thread, sender })}`,
+    { method: 'DELETE', signal },
+  );
+
+export const updateLearnedProfile = (
+  account: string,
+  item: LearnedProfile,
+  traits: string[] | 'resume',
+  signal?: AbortSignal,
+) =>
+  requestJson(
+    `${path(account)}/learned-profile?${new URLSearchParams({ thread: item.groupId, sender: item.senderId })}`,
+    decode<LearnedProfile>,
+    {
+      method: 'PATCH',
+      json: {
+        updatedAt: item.updatedAt,
+        ...(traits === 'resume' ? { resume: true } : { traits }),
+      },
+      signal,
+    },
+  );
+
 export const readBot = (account: string, signal?: AbortSignal) =>
   requestJson(path(account), decode<BotSnapshot>, { signal });
 export const saveBot = (

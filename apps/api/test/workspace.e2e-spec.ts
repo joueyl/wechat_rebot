@@ -9,6 +9,8 @@ import { join } from 'node:path';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { BotModel } from '../src/bot/bot-model';
+import { BotStore } from '../src/bot/bot-store';
+import { TaskReminders } from '../src/workspace/task-reminders';
 import { emptyConfig } from '../src/bot/bot-rules';
 import { API_CONFIG } from '../src/config/api-config';
 
@@ -36,6 +38,14 @@ describe('Administrator account workspace', () => {
     ) {
       return reply(404, { error: { code: 'account_not_found' } });
     }
+    if (resource === 'contacts' && messageId === 'friend')
+      return reply(200, {
+        id: 'friend',
+        displayName: '小林',
+        relation: 'friend',
+      });
+    if (resource === 'sends' && req.method === 'POST')
+      return reply(202, { state: 'accepted' });
     if (resource === 'events') {
       const after = url.searchParams.get('after');
       if (after === '1')
@@ -159,7 +169,7 @@ describe('Administrator account workspace', () => {
     });
   });
 
-  async function boot() {
+  async function boot(live = false) {
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(API_CONFIG)
       .useValue({
@@ -168,7 +178,7 @@ describe('Administrator account workspace', () => {
         workspaceDb: join(directory, 'workbench.sqlite'),
         bot: {
           db: join(directory, 'bot.sqlite'),
-          live: false,
+          live,
           chatModel: 'mock',
           embedModel: 'mock',
         },
@@ -604,6 +614,61 @@ describe('Administrator account workspace', () => {
       .set('Cookie', cookie)
       .expect(200);
     expect(other.body).toMatchObject({ revision: 0, documents: [] });
+  });
+
+  it('validates scheduled Web tasks and exposes delivery state only to the owning workspace', async () => {
+    const endpoint = subject + '/workspace-b/tasks';
+    const task = {
+      title: '喝水',
+      reminder: {
+        kind: 'direct',
+        thread: 'friend',
+        minutes: 5,
+        trigger: '喝一杯水',
+      },
+    };
+    await request(origin)
+      .post(endpoint)
+      .set({ Cookie: await authenticate(), Origin: origin })
+      .send(task)
+      .expect(400, { code: 'task_disabled' });
+    await app.close();
+    await boot(true);
+    app
+      .get(BotStore)
+      .save('workspace-b', 0, { ...emptyConfig(), enabled: true });
+    const headers = { Cookie: await authenticate(), Origin: origin };
+    await request(origin)
+      .post(subject + '/workspace-a/tasks')
+      .set(headers)
+      .send(task)
+      .expect(400, { code: 'task_offline' });
+    const created = await request(origin)
+      .post(endpoint)
+      .set(headers)
+      .send(task)
+      .expect(201);
+    expect(created.body).toMatchObject({
+      title: task.title,
+      reminder: { source: 'web', name: '小林', delivery: 'pending' },
+    });
+    await app.get(TaskReminders).tick();
+    const result = await request(origin)
+      .get(subject + '/workspace-b')
+      .set(headers)
+      .expect(200);
+    expect(result.body).toMatchObject({
+      tasks: [
+        {
+          title: task.title,
+          reminder: { notice: 'sent', delivery: 'pending' },
+        },
+      ],
+    });
+    await request(origin)
+      .get(subject + '/workspace-a')
+      .set(headers)
+      .expect(200, { note: '', tasks: [] });
   });
 
   it('persists notes and independently toggles tasks for each account across restarts', async () => {

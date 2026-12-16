@@ -6,11 +6,10 @@ import { WxModule } from '../wx/wx.module';
 import { WorkspaceAnalytics } from './workspace-analytics';
 import { WorkspaceController } from './workspace.controller';
 import { WorkspaceInbox } from './workspace-inbox';
-import { WorkspaceStore } from './workspace-store';
 
 @Module({
   imports: [ApiConfigModule, AdminAuthModule, WxModule, BotModule],
   controllers: [WorkspaceController],
-  providers: [WorkspaceStore, WorkspaceAnalytics, WorkspaceInbox],
+  providers: [WorkspaceAnalytics, WorkspaceInbox],
 })
 export class WorkspaceModule {}

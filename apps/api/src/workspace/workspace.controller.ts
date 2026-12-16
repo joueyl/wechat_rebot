@@ -19,6 +19,7 @@ import { WxLoginService } from '../wx/login/wx-login.service';
 import { WorkspaceAnalytics } from './workspace-analytics';
 import { WorkspaceInbox } from './workspace-inbox';
 import { WorkspaceStore } from './workspace-store';
+import { TaskReminders } from './task-reminders';
 
 function field(body: unknown, name: string): unknown {
   if (
@@ -42,6 +43,7 @@ export class WorkspaceController {
     private readonly analytics: WorkspaceAnalytics,
     private readonly bot: BotStore,
     private readonly inbox: WorkspaceInbox,
+    private readonly reminders: TaskReminders,
   ) {}
 
   @Get()
@@ -61,10 +63,24 @@ export class WorkspaceController {
 
   @Post('tasks')
   async createTask(@Param('accountId') id: string, @Body() body: unknown) {
-    const title = field(body, 'title');
+    const scheduled =
+      body &&
+      typeof body === 'object' &&
+      !Array.isArray(body) &&
+      'reminder' in body &&
+      'title' in body &&
+      Object.keys(body).length === 2
+        ? body
+        : undefined;
+    const title = scheduled ? scheduled.title : field(body, 'title');
     if (typeof title !== 'string' || !title.trim() || title.length > 120)
       throw new BadRequestException('Task title must be 1–120 characters.');
-    await this.wx.accountForWorkspace(id);
+    const account = await this.wx.accountForWorkspace(id);
+    if (scheduled) {
+      if (!account.authenticated)
+        throw new BadRequestException({ code: 'task_offline' });
+      return this.reminders.fromWeb(id, title.trim(), scheduled.reminder);
+    }
     return this.db.createTask(id, title.trim());
   }
 

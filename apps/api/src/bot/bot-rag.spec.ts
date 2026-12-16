@@ -312,13 +312,106 @@ describe('conversation RAG', () => {
         expect.stringContaining('older'),
         'fixture',
         'openai',
+        undefined,
+        undefined,
+        {},
       );
       expect(generate).not.toHaveBeenCalledWith(
         expect.any(String),
         expect.stringContaining('current'),
         'fixture',
         'openai',
+        undefined,
+        undefined,
+        {},
       );
+    } finally {
+      store.onModuleDestroy();
+    }
+  });
+
+  it('keeps the same history prefix across question, speaker and RAG changes', async () => {
+    const store = new BotStore(config);
+    try {
+      const thread = 'team@chatroom';
+      store.configureRag('a', thread, 'enable');
+      store.saveRagPage(
+        store.nextRag(now)!,
+        null,
+        [
+          { id: 'hit1', at: now, sender: 'wxid_one', body: '单车约定' },
+          { id: 'hit2', at: now, sender: 'wxid_two', body: '游泳地点' },
+        ],
+        [],
+        now,
+      );
+      const items = [
+        { ...msg('2', '第二条'), senderId: 'wxid_two' },
+        { ...msg('1', '第一条'), senderId: 'wxid_one' },
+      ];
+      const wx = {
+        api: {
+          messages: { listThreadMessages: () => Promise.resolve({ items }) },
+        },
+      } as unknown as WxService;
+      const generate = jest.fn<Promise<string>, [string, string]>(() =>
+        Promise.resolve('收到。'),
+      );
+      const model = {
+        status: { chatModel: 'fixture' },
+        modelKey: 'fixture',
+        generate,
+      } as unknown as BotModel;
+      const bot = new BotService(
+        store,
+        model,
+        undefined,
+        new BotRagIndexer(store, wx),
+      );
+      for (const [senderId, text] of [
+        ['wxid_one', '单车'],
+        ['wxid_two', '游泳'],
+      ]) {
+        await bot.reply(
+          'a',
+          emptyConfig(),
+          0,
+          {
+            kind: 'group',
+            conversationId: thread,
+            messageId: 'trigger',
+            senderId,
+            text,
+            mentioned: true,
+          },
+          true,
+          true,
+        );
+      }
+      const [[firstSystem, first], [secondSystem, second]] =
+        generate.mock.calls;
+      expect(firstSystem).toBe(secondSystem);
+      const prefix = (payload: string) =>
+        payload.split(',"recentSpeakers":')[0];
+      expect(prefix(first)).toContain('第一条');
+      expect(prefix(first)).toContain('第二条');
+      expect(prefix(first)).toBe(prefix(second));
+      expect(prefix(first)).not.toMatch(/单车|游泳|clock|当前发言人/u);
+      expect(first).toContain('单车约定');
+      expect(second).toContain('游泳地点');
+      expect(first + second).not.toContain('wxid_');
+      expect(JSON.parse(first)).toMatchObject({
+        recentSpeakers: [
+          { speakerKey: 's1', sender: '当前发言人' },
+          { speakerKey: 's2', sender: '群成员' },
+        ],
+      });
+      expect(JSON.parse(second)).toMatchObject({
+        recentSpeakers: [
+          { speakerKey: 's1', sender: '群成员' },
+          { speakerKey: 's2', sender: '当前发言人' },
+        ],
+      });
     } finally {
       store.onModuleDestroy();
     }
@@ -376,6 +469,117 @@ describe('conversation RAG', () => {
       expect(store.searchRag('a', 'friend', '消息')).toEqual([]);
     } finally {
       store.onModuleDestroy();
+    }
+  });
+
+  it('keeps the group prefix when new wx messages move the old 50-message boundary', async () => {
+    const store = new BotStore(config);
+    try {
+      const thread = 'team@chatroom';
+      store.configureRag('a', thread, 'enable');
+      const items = Array.from({ length: 51 }, (_, i) =>
+        msg(String(i), `群消息${i}`),
+      ).reverse();
+      const listThreadMessages = jest.fn(() =>
+        Promise.resolve({ items: [...items] }),
+      );
+      const wx = {
+        api: { messages: { listThreadMessages } },
+      } as unknown as WxService;
+      const index = new BotRagIndexer(store, wx);
+      const first = await index.recent('a', thread, '50');
+      items.unshift(msg('51', '本轮触发内容'));
+      const second = await index.recent('a', thread, '51');
+      expect(first).toHaveLength(50);
+      expect(second.slice(0, 50)).toEqual(first);
+      expect(second.at(-1)?.id).toBe('50');
+      expect(second.some((item) => item.id === '51')).toBe(false);
+      store.configureRag('a', thread, 'pause');
+      expect(await index.recent('a', thread, '51')).toEqual([]);
+    } finally {
+      store.onModuleDestroy();
+    }
+  });
+
+  it('restores the precise group prefix from SQLite and purges recalled content and cleared scopes', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'wechat-group-context-'));
+    const settings = {
+      ...config,
+      bot: { ...config.bot!, db: join(directory, 'bot.sqlite') },
+    };
+    const thread = 'team@chatroom';
+    let store = new BotStore(settings);
+    try {
+      store.configureRag('a', thread, 'enable');
+      const before = store.ragStrategy('a', thread)!;
+      const records = Array.from({ length: 55 }, (_, i) => ({
+        id: String(i),
+        at: now + i,
+        sender: 'member',
+        body: '历史'.repeat(130) + i,
+      }));
+      store.mergeGroupContext(
+        'a',
+        thread,
+        before,
+        records.slice(0, 50),
+        [],
+        '50',
+        now,
+      );
+      const first = store.mergeGroupContext(
+        'a',
+        thread,
+        before,
+        records,
+        [],
+        'trigger',
+        now,
+      );
+      expect(first.some((item) => item.excerpt)).toBe(true);
+      store.onModuleDestroy();
+      store = new BotStore(settings);
+      const scope = store.ragStrategy('a', thread)!;
+      expect(
+        store.mergeGroupContext('a', thread, scope, [], [], 'trigger', now),
+      ).toEqual(first);
+      expect(
+        store.mergeGroupContext('b', thread, scope, [], [], 'trigger', now),
+      ).toEqual([]);
+      const recalled = first.find((item) => item.excerpt)!;
+      store.saveRagPage(store.nextRag(now)!, null, [], [recalled.id], now);
+      expect(
+        store.mergeGroupContext('a', thread, scope, [], [], 'trigger', now),
+      ).toEqual(first.filter((item) => item.id !== recalled.id));
+      store.configureRag('a', thread, 'pause');
+      expect(
+        store.mergeGroupContext(
+          'a',
+          thread,
+          scope,
+          records,
+          [],
+          'trigger',
+          now,
+        ),
+      ).toEqual([]);
+      store.configureRag('a', thread, 'enable');
+      expect(
+        store.mergeGroupContext(
+          'a',
+          thread,
+          store.ragStrategy('a', thread)!,
+          [],
+          [],
+          'trigger',
+          now,
+        ),
+      ).toEqual([]);
+      store.configureRag('a', thread, 'clear');
+      expect(store.ragStrategy('a', thread)).toBeUndefined();
+    } finally {
+      store.onModuleDestroy();
+      rmSync(directory, { recursive: true, force: true });
     }
   });
 });

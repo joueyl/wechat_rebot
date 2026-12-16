@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { AdminAuthModule } from '../admin-auth/admin-auth.module';
 import { ApiConfigModule } from '../config/api-config.module';
 import { WxModule } from '../wx/wx.module';
+import { WorkspaceStore } from '../workspace/workspace-store';
+import { TaskReminders } from '../workspace/task-reminders';
 import { BotController } from './bot.controller';
 import { BotImages } from './bot-images';
 import { BotMentions } from './bot-mentions';
@@ -18,6 +20,8 @@ import { BotWorker } from './bot-worker';
   imports: [AdminAuthModule, ApiConfigModule, WxModule],
   controllers: [BotController, BotProviderController, BotRagController],
   providers: [
+    WorkspaceStore,
+    TaskReminders,
     BotModel,
     BotStore,
     BotService,
@@ -28,6 +32,6 @@ import { BotWorker } from './bot-worker';
     BotMentions,
     BotImages,
   ],
-  exports: [BotStore],
+  exports: [BotStore, WorkspaceStore, TaskReminders],
 })
 export class BotModule {}

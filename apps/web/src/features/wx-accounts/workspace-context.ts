@@ -18,6 +18,7 @@ import {
   updateWorkspaceTask,
   type WorkspaceAnalytics,
   type WorkspaceTask,
+  type TaskSchedule,
 } from '../../api/admin/workspace';
 import { HttpError } from '../../api/request';
 import { type WxAccount, wxRequestMessage } from '../../api/wx/accounts';
@@ -147,6 +148,8 @@ function createWorkspaceState(
   const fetching = ref(false);
   const loaded = ref(false);
   const writing = ref(false);
+  let refreshing = false;
+  let changes = 0;
   const error = ref('');
   const feedback = ref('');
   const removeOpen = ref(false);
@@ -244,6 +247,16 @@ function createWorkspaceState(
   });
 
   function errorText(reason: unknown, fallback: string) {
+    if (reason instanceof HttpError && reason.code) {
+      const messages: Record<string, string> = {
+        task_offline: '请先登录当前微信账号。',
+        task_disabled: '请先开启服务端 BOT_LIVE、账号自动回复和目标会话回复。',
+        task_target: '无法核实目标会话或群成员，请重新选择。',
+        task_time: '请选择未来的北京时间，或填写 1 至 525600 的整数分钟。',
+        task_invalid: '请检查待办名称和触发项，不能包含换行。',
+      };
+      if (messages[reason.code]) return messages[reason.code];
+    }
     if (reason instanceof HttpError && reason.status === 401)
       return '管理员会话已失效，请重新登录后台。';
     if (
@@ -256,6 +269,7 @@ function createWorkspaceState(
 
   async function loadWorkspace() {
     if (fetching.value || writing.value) return;
+    changes++;
     fetching.value = true;
     error.value = '';
     try {
@@ -328,6 +342,7 @@ function createWorkspaceState(
 
   async function mutate(action: () => Promise<void>, failure: string) {
     if (writing.value || !loaded.value || fetching.value) return;
+    changes++;
     writing.value = true;
     feedback.value = '';
     error.value = '';
@@ -346,19 +361,48 @@ function createWorkspaceState(
     }
   }
 
-  function createTask() {
+  async function createTask(reminder?: TaskSchedule) {
     const title = taskTitle.value.trim();
     if (!title) return;
-    void mutate(async () => {
-      const task = await addWorkspaceTask(
-        props.account.id,
-        title,
-        requests.signal,
-      );
-      tasks.value = [task, ...tasks.value];
-      taskTitle.value = '';
-      changeFilter('open');
-    }, '无法添加待办。每个账号最多保存 200 条待办。');
+    let created = false;
+    await mutate(
+      async () => {
+        const task = await addWorkspaceTask(
+          props.account.id,
+          title,
+          requests.signal,
+          reminder,
+        );
+        tasks.value = [task, ...tasks.value];
+        taskTitle.value = '';
+        created = true;
+        changeFilter('open');
+      },
+      reminder
+        ? '未确认创建结果，请先检查待办清单，避免重复通知。'
+        : '无法添加待办。每个账号最多保存 200 条待办。',
+    );
+    return created;
+  }
+
+  async function refreshTasks() {
+    if (refreshing || !loaded.value || fetching.value || writing.value) return;
+    const version = changes;
+    refreshing = true;
+    try {
+      const data = await getWorkspace(props.account.id, requests.signal);
+      if (version === changes && !writing.value && !fetching.value) {
+        tasks.value = data.tasks;
+        taskPage.value = Math.min(
+          taskPage.value,
+          Math.max(1, Math.ceil(filteredTasks.value.length / taskPageSize)),
+        );
+      }
+    } catch {
+      // Keep the last successful list during a temporary disconnect.
+    } finally {
+      refreshing = false;
+    }
   }
 
   function toggleTask(task: WorkspaceTask) {
@@ -373,6 +417,12 @@ function createWorkspaceState(
       tasks.value = tasks.value.map((item) =>
         item.id === task.id ? { ...item, completed } : item,
       );
+      if (completed && task.reminder) {
+        if (task.reminder.delivery === 'pending')
+          task.reminder.delivery = 'cancelled';
+        if (task.reminder.notice === 'pending')
+          task.reminder.notice = 'cancelled';
+      }
     }, '无法更新待办，请重试。');
   }
 
@@ -470,6 +520,7 @@ function createWorkspaceState(
     changeFilter,
     showTasks,
     createTask,
+    refreshTasks,
     toggleTask,
     deleteTask,
     saveNote,

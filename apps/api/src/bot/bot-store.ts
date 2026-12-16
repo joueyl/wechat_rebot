@@ -3,6 +3,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  NotFoundException,
   OnModuleDestroy,
 } from '@nestjs/common';
 import { mkdirSync } from 'node:fs';
@@ -12,6 +13,17 @@ import type { DatabaseSync } from 'node:sqlite';
 import { load } from 'sqlite-vec';
 import { API_CONFIG, type ApiConfig } from '../config/api-config';
 import { type BotConfig, emptyConfig, parseConfig } from './bot-rules';
+import {
+  GroupContext,
+  groupContextRetention,
+  type GroupContextSnapshot,
+} from './bot-group-context';
+import {
+  parseLearnedTraits,
+  traitLabels,
+  learnedProfileFields,
+  type LearnedTrait,
+} from './bot-profile-learning';
 
 export function vector(values: unknown): Float32Array {
   if (
@@ -85,6 +97,7 @@ function ragTokens(text: string, query = false) {
 
 @Injectable()
 export class BotStore implements OnModuleDestroy {
+  private readonly groupContext = new GroupContext();
   private connection?: DatabaseSync;
   constructor(@Inject(API_CONFIG) private readonly api: ApiConfig) {}
 
@@ -123,6 +136,27 @@ export class BotStore implements OnModuleDestroy {
           updated INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0,
           failed INTEGER NOT NULL DEFAULT 0, UNIQUE(account,thread)) STRICT;
         CREATE INDEX IF NOT EXISTS rag_scope_due ON rag_scope(enabled,due);
+        CREATE TABLE IF NOT EXISTS rag_member_learning(
+          scope INTEGER NOT NULL REFERENCES rag_scope(id) ON DELETE CASCADE,
+          sender TEXT NOT NULL, attempt_at INTEGER NOT NULL,
+          pending_ids TEXT NOT NULL, evidence_ids TEXT NOT NULL DEFAULT '[]',
+          traits TEXT NOT NULL DEFAULT '[]', updated_at INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY(scope,sender)) STRICT;
+        CREATE TABLE IF NOT EXISTS rag_member_learning_pinned(
+          scope INTEGER NOT NULL, sender TEXT NOT NULL, PRIMARY KEY(scope,sender),
+          FOREIGN KEY(scope,sender) REFERENCES rag_member_learning(scope,sender) ON DELETE CASCADE) STRICT;
+        CREATE TRIGGER IF NOT EXISTS rag_member_learning_reset AFTER UPDATE OF revision,enabled ON rag_scope
+          WHEN OLD.revision<>NEW.revision OR NEW.enabled=0 BEGIN
+          DELETE FROM rag_member_learning WHERE scope=NEW.id;
+        END;
+        CREATE TABLE IF NOT EXISTS rag_group_context(
+          scope INTEGER PRIMARY KEY REFERENCES rag_scope(id) ON DELETE CASCADE,
+          snapshot TEXT NOT NULL, expires_at INTEGER NOT NULL) STRICT;
+        CREATE INDEX IF NOT EXISTS rag_group_context_expiration ON rag_group_context(expires_at);
+        CREATE TRIGGER IF NOT EXISTS rag_group_context_reset AFTER UPDATE OF revision, enabled ON rag_scope
+          WHEN OLD.revision<>NEW.revision OR NEW.enabled=0 BEGIN
+            DELETE FROM rag_group_context WHERE scope=NEW.id;
+          END;
         CREATE TABLE IF NOT EXISTS rag_checkpoint(
           scope INTEGER PRIMARY KEY REFERENCES rag_scope(id) ON DELETE CASCADE, cursor TEXT NOT NULL) STRICT;
         CREATE TABLE IF NOT EXISTS rag_strategy(scope INTEGER PRIMARY KEY REFERENCES rag_scope(id) ON DELETE CASCADE,
@@ -236,6 +270,27 @@ export class BotStore implements OnModuleDestroy {
           'INSERT INTO bot_config VALUES (?,?,?) ON CONFLICT(account) DO UPDATE SET rev=excluded.rev,json=excluded.json',
         )
         .run(account, revision + 1, JSON.stringify(config));
+      this.db
+        .prepare(
+          `DELETE FROM rag_member_learning
+        WHERE scope IN (SELECT id FROM rag_scope WHERE account=$account)
+        AND NOT EXISTS(SELECT 1 FROM rag_scope s
+          WHERE s.id=rag_member_learning.scope AND (
+            EXISTS(SELECT 1 FROM json_each($conversations) c WHERE json_extract(c.value,'$.target')=s.thread
+              AND json_extract(c.value,'$.learnProfile')=1)
+            OR (s.thread LIKE '%@chatroom'
+              AND NOT EXISTS(SELECT 1 FROM json_each($conversations) c WHERE json_extract(c.value,'$.target')=s.thread
+                AND json_extract(c.value,'$.learnProfile')=0)
+              AND EXISTS(SELECT 1 FROM json_each($members) m WHERE s.thread=json_extract(m.value,'$.groupId')
+                AND rag_member_learning.sender=json_extract(m.value,'$.senderId')
+                AND json_extract(m.value,'$.learnProfile')=1))
+          ))`,
+        )
+        .run({
+          $account: account,
+          $conversations: JSON.stringify(config.conversations),
+          $members: JSON.stringify(config.members),
+        });
       if (previous.config.enabled !== config.enabled)
         this.db.prepare('DELETE FROM bot_cursor WHERE account=?').run(account);
       return revision + 1;
@@ -502,6 +557,190 @@ export class BotStore implements OnModuleDestroy {
     });
   }
 
+  learnedProfiles(account: string, now = Date.now()) {
+    return this.db
+      .prepare(
+        `SELECT s.thread AS groupId, l.sender AS senderId, l.traits, l.updated_at AS updatedAt, p.sender IS NOT NULL AS pinned
+      FROM rag_member_learning l JOIN rag_scope s ON s.id=l.scope
+      LEFT JOIN rag_member_learning_pinned p ON p.scope=l.scope AND p.sender=l.sender
+      WHERE s.account=? AND s.enabled=1 AND (l.updated_at>? OR p.sender IS NOT NULL) AND l.traits<>'[]'`,
+      )
+      .all(account, now - 30 * 86_400_000)
+      .map((row) => {
+        const traitIds = parseLearnedTraits(String(row.traits)) ?? [];
+        return {
+          groupId: String(row.groupId),
+          senderId: String(row.senderId),
+          updatedAt: Number(row.updatedAt),
+          traitIds,
+          pinned: row.pinned === 1,
+          traits: traitLabels(traitIds),
+        };
+      });
+  }
+
+  private learnedTraitIds(
+    account: string,
+    thread: string,
+    sender: string,
+    now = Date.now(),
+  ) {
+    const row = this.db
+      .prepare(
+        `SELECT l.traits FROM rag_member_learning l JOIN rag_scope s ON s.id=l.scope
+      LEFT JOIN rag_member_learning_pinned p ON p.scope=l.scope AND p.sender=l.sender
+      WHERE s.account=? AND s.thread=? AND s.enabled=1 AND l.sender=? AND (l.updated_at>? OR p.sender IS NOT NULL)`,
+      )
+      .get(account, thread, sender, now - 30 * 86_400_000);
+    return typeof row?.traits === 'string'
+      ? (parseLearnedTraits(row.traits) ?? [])
+      : [];
+  }
+
+  learnedProfile(account: string, thread: string, sender: string) {
+    return traitLabels(this.learnedTraitIds(account, thread, sender));
+  }
+
+  learnedProfileData(account: string, thread: string, sender: string) {
+    return learnedProfileFields(this.learnedTraitIds(account, thread, sender));
+  }
+
+  clearLearnedProfile(account: string, thread: string, sender: string) {
+    this.db
+      .prepare(
+        `DELETE FROM rag_member_learning WHERE scope IN
+     (SELECT id FROM rag_scope WHERE account=? AND thread=?) AND sender=?`,
+      )
+      .run(account, thread, sender);
+  }
+
+  editLearnedProfile(
+    account: string,
+    thread: string,
+    sender: string,
+    updatedAt: number,
+    traits: LearnedTrait[] | 'resume',
+  ) {
+    return this.edit(() => {
+      const scope = this.ragStrategy(account, thread);
+      if (!scope) throw new NotFoundException('档案不存在。');
+      const now = Math.max(Date.now(), updatedAt + 1);
+      const write = this.db
+        .prepare(
+          `UPDATE rag_member_learning SET
+        traits=COALESCE(?,traits),updated_at=?,attempt_at=0,pending_ids='[]',evidence_ids='[]'
+        WHERE scope=? AND sender=? AND updated_at=? AND traits<>'[]'`,
+        )
+        .run(
+          traits === 'resume' ? null : JSON.stringify(traits),
+          now,
+          scope.id,
+          sender,
+          updatedAt,
+        );
+      if (!write.changes)
+        throw new ConflictException({ code: 'learned_profile_changed' });
+      this.db
+        .prepare(
+          traits === 'resume'
+            ? 'DELETE FROM rag_member_learning_pinned WHERE scope=? AND sender=?'
+            : 'INSERT OR IGNORE INTO rag_member_learning_pinned(scope,sender) VALUES(?,?)',
+        )
+        .run(scope.id, sender);
+      return this.learnedProfiles(account, now).find(
+        (item) => item.groupId === thread && item.senderId === sender,
+      )!;
+    });
+  }
+
+  reserveProfileLearning(
+    account: string,
+    thread: string,
+    sender: string,
+    revision: number,
+    ids: string[],
+    now = Date.now(),
+  ) {
+    return this.edit(() => {
+      const state = this.read(account);
+      const scope = this.ragStrategy(account, thread);
+      const group = thread.endsWith('@chatroom');
+      const conversation = state.config.conversations.find(
+        (item) =>
+          item.target === thread && item.kind === (group ? 'group' : 'direct'),
+      );
+      const learning =
+        conversation?.learnProfile ??
+        (group &&
+          state.config.members.some(
+            (member) =>
+              member.groupId === thread &&
+              member.senderId === sender &&
+              member.learnProfile,
+          ));
+      if (
+        !scope ||
+        !state.config.enabled ||
+        state.revision !== revision ||
+        !learning ||
+        (!group && sender !== thread)
+      )
+        return;
+      const row = this.db
+        .prepare(
+          `INSERT INTO rag_member_learning(scope,sender,attempt_at,pending_ids) VALUES(?,?,?,?)
+        ON CONFLICT(scope,sender) DO UPDATE SET attempt_at=excluded.attempt_at,pending_ids=excluded.pending_ids
+        WHERE rag_member_learning.attempt_at<=? AND rag_member_learning.pending_ids<>excluded.pending_ids
+        AND NOT EXISTS(SELECT 1 FROM rag_member_learning_pinned p WHERE p.scope=rag_member_learning.scope AND p.sender=rag_member_learning.sender)`,
+        )
+        .run(
+          scope.id,
+          sender,
+          now,
+          JSON.stringify(ids),
+          now - 12 * 60 * 60_000,
+        );
+      return row.changes ? { scope: scope.id, at: now } : undefined;
+    });
+  }
+
+  releaseProfileLearning(
+    sender: string,
+    reservation: { scope: number; at: number },
+  ) {
+    this.db
+      .prepare(
+        `UPDATE rag_member_learning SET attempt_at=0,pending_ids='[]'
+      WHERE scope=? AND sender=? AND attempt_at=? AND updated_at<>attempt_at`,
+      )
+      .run(reservation.scope, sender, reservation.at);
+  }
+
+  finishProfileLearning(
+    account: string,
+    revision: number,
+    sender: string,
+    reservation: { scope: number; at: number },
+    traits: LearnedTrait[],
+  ) {
+    this.edit(() => {
+      if (this.read(account).revision !== revision) return;
+      this.db
+        .prepare(
+          `UPDATE rag_member_learning
+        SET traits=?,updated_at=?,evidence_ids=pending_ids
+        WHERE scope=? AND sender=? AND attempt_at=?`,
+        )
+        .run(
+          JSON.stringify(traits),
+          reservation.at,
+          reservation.scope,
+          sender,
+          reservation.at,
+        );
+    });
+  }
+
   ragScopes(account: string) {
     return this.db
       .prepare(
@@ -577,7 +816,69 @@ export class BotStore implements OnModuleDestroy {
     });
   }
 
+  mergeGroupContext(
+    account: string,
+    thread: string,
+    scope: Pick<RagScope, 'id' | 'revision'>,
+    messages: RagMessage[],
+    removed: string[],
+    trigger: string,
+    now = Date.now(),
+  ) {
+    if (!thread.endsWith('@chatroom')) return [];
+    return this.edit(() => {
+      const match = this.ragStrategy(account, thread);
+      if (match?.id !== scope.id || match.revision !== scope.revision)
+        return [];
+      const previous = this.readGroupContext(scope.id, now);
+      const next = this.groupContext.merge(
+        previous,
+        messages,
+        removed,
+        trigger,
+        now,
+      );
+      this.saveGroupContext(scope.id, next, now);
+      const position = next.entries.findIndex((item) => item.id === trigger);
+      return position < 0 ? next.entries : next.entries.slice(0, position);
+    });
+  }
+
+  private readGroupContext(id: number, now: number) {
+    const row = this.db
+      .prepare(
+        'SELECT snapshot FROM rag_group_context WHERE scope=? AND expires_at>=?',
+      )
+      .get(id, now);
+    return typeof row?.snapshot === 'string'
+      ? (JSON.parse(row.snapshot) as GroupContextSnapshot)
+      : undefined;
+  }
+
+  private saveGroupContext(
+    id: number,
+    next: GroupContextSnapshot,
+    now: number,
+  ) {
+    if (!next.entries.length && !next.anchor) {
+      this.db.prepare('DELETE FROM rag_group_context WHERE scope=?').run(id);
+      return;
+    }
+    const expiresAt =
+      (next.entries[0]?.at ?? next.anchor?.at ?? now) + groupContextRetention;
+    this.db
+      .prepare(
+        `INSERT INTO rag_group_context(scope,snapshot,expires_at) VALUES(?,?,?)
+      ON CONFLICT(scope) DO UPDATE SET snapshot=excluded.snapshot,expires_at=excluded.expires_at
+      WHERE snapshot<>excluded.snapshot OR expires_at<>excluded.expires_at`,
+      )
+      .run(id, JSON.stringify(next), expiresAt);
+  }
+
   nextRag(now: number) {
+    this.db
+      .prepare('DELETE FROM rag_group_context WHERE expires_at<?')
+      .run(now);
     return this.db
       .prepare(
         'SELECT * FROM rag_scope WHERE enabled=1 AND due<=? ORDER BY due,id LIMIT 1',
@@ -670,6 +971,27 @@ export class BotStore implements OnModuleDestroy {
         'DELETE FROM rag_messages WHERE scope=? AND message=?',
       );
       for (const id of removed) drop.run(scope.id, id);
+      if (removed.length) {
+        this.db
+          .prepare(
+            `DELETE FROM rag_member_learning WHERE scope=? AND EXISTS(
+          SELECT 1 FROM json_each(?) gone WHERE gone.value IN
+            (SELECT value FROM json_each(pending_ids) UNION SELECT value FROM json_each(evidence_ids)))`,
+          )
+          .run(scope.id, JSON.stringify(removed));
+        const context = this.readGroupContext(scope.id, now);
+        if (context) {
+          const ids = new Set(removed);
+          this.saveGroupContext(
+            scope.id,
+            {
+              ...context,
+              entries: context.entries.filter((item) => !ids.has(item.id)),
+            },
+            now,
+          );
+        }
+      }
       this.db
         .prepare('DELETE FROM rag_messages WHERE scope=? AND at<?')
         .run(scope.id, now - 30 * 86_400_000);
