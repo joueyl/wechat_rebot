@@ -104,7 +104,9 @@ export class BotStore implements OnModuleDestroy {
   private get db() {
     if (this.connection) return this.connection;
     const path = this.api.bot?.db ?? ':memory:';
-    if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+    if (path !== ':memory:') {
+      mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    }
     const sqlite = createRequire(__filename)(
       'node:sqlite',
     ) as typeof import('node:sqlite');

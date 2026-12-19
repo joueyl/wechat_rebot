@@ -53,7 +53,9 @@ export class WorkspaceStore implements OnModuleDestroy {
   private get db() {
     if (this.connection) return this.connection;
     const path = this.config.workspaceDb ?? ':memory:';
-    if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+    if (path !== ':memory:') {
+      mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    }
     // Jest's resolver may not know about prefix-only built-ins.
     const sqlite = createRequire(__filename)(
       'node:sqlite',
